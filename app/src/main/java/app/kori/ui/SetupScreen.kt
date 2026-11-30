@@ -76,7 +76,7 @@ fun SetupScreen(settings: Settings, onRestore: () -> Unit, onDone: () -> Unit) {
             )
             KeyCard(
                 KeyService.DEEPSEEK,
-                "Optional. Understands you better and has no daily limit. Costs very little; you can add it later in Settings.",
+                "Optional. No daily limit, and it costs very little. You can add it later in Settings.",
                 deepseek, { deepseek = it; problems -= KeyService.DEEPSEEK; working -= KeyService.DEEPSEEK },
                 ok = KeyService.DEEPSEEK in working, problem = problems[KeyService.DEEPSEEK],
             )

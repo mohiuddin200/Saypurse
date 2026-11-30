@@ -15,8 +15,8 @@ android {
         applicationId = "app.kori"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.0.0"
+        versionCode = 4
+        versionName = "1.1.0"
     }
 
     // The release key lives outside the repo (see scripts/env.sh). Without it, release builds stay unsigned.
