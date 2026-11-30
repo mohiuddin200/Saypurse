@@ -52,8 +52,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import app.kori.core.Action
 import app.kori.core.DraftEntry
 import app.kori.core.Kind
+import app.kori.core.similarPeople
 import app.kori.data.MessageRow
 
 /** Everything the Conversation screen needs, so it stays free of Android plumbing. */
@@ -65,6 +73,10 @@ class ConversationState(
     val categories: List<String>,
     val sources: List<String>,
     val draftOf: (MessageRow) -> List<DraftEntry>,
+    val actionOf: (MessageRow) -> Action?,
+    /** Saved Person names and Aliases, lowercased. */
+    val knownNames: Set<String>,
+    val peopleNames: List<String>,
 )
 
 class ConversationActions(
@@ -74,6 +86,11 @@ class ConversationActions(
     val discard: (Long) -> Unit,
     val editDraft: (Long, List<DraftEntry>) -> Unit,
     val openSettings: () -> Unit,
+    /** [existing] null means the Owner said it's a new Person. */
+    val resolveName: (messageId: Long, heard: String, existing: String?) -> Unit,
+    val confirmAction: (Long) -> Unit,
+    val openPerson: (String) -> Unit,
+    val openPeople: () -> Unit,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,6 +107,7 @@ fun ConversationScreen(s: ConversationState, a: ConversationActions) {
             TopAppBar(
                 title = { Text("কড়ি Kori") },
                 actions = {
+                    IconButton(onClick = a.openPeople) { Icon(Icons.Default.People, "People") }
                     IconButton(onClick = a.openSettings) { Icon(Icons.Default.Settings, "Settings") }
                 },
             )
@@ -116,7 +134,8 @@ fun ConversationScreen(s: ConversationState, a: ConversationActions) {
                 items(s.messages, key = { it.id }) { m ->
                     when {
                         m.fromOwner -> OwnerBubble(m)
-                        m.type == "draft" -> DraftCard(m, s.draftOf(m), a, onEdit = { i -> editing = m to i })
+                        m.type == "draft" -> DraftCard(m, s.draftOf(m), s, a, onEdit = { i -> editing = m to i })
+                        m.type == "action" -> ActionCard(m, s.actionOf(m), a)
                         else -> AgentBubble(m)
                     }
                 }
@@ -190,8 +209,18 @@ private fun AgentBubble(m: MessageRow) {
 }
 
 @Composable
-private fun DraftCard(m: MessageRow, entries: List<DraftEntry>, a: ConversationActions, onEdit: (Int) -> Unit) {
+private fun DraftCard(
+    m: MessageRow,
+    entries: List<DraftEntry>,
+    s: ConversationState,
+    a: ConversationActions,
+    onEdit: (Int) -> Unit,
+) {
     val open = m.state == "open"
+    val unknown = if (!open) emptyList() else entries
+        .filter { it.kind == Kind.PERSON && !it.confirmedNew && it.heard == null }
+        .mapNotNull { it.person }.distinct()
+        .filter { it.lowercase().trim() !in s.knownNames }
     Card(
         colors = CardDefaults.cardColors(
             containerColor = if (open) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
@@ -203,9 +232,15 @@ private fun DraftCard(m: MessageRow, entries: List<DraftEntry>, a: ConversationA
             Spacer(Modifier.size(6.dp))
             entries.forEachIndexed { i, e ->
                 if (i > 0) HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                EntryLine(e, crossed = m.state == "discarded" || m.state == "replaced",
-                    modifier = if (open) Modifier.clickable { onEdit(i) } else Modifier)
+                val click = when {
+                    open -> Modifier.clickable { onEdit(i) }
+                    m.state == "approved" && e.kind == Kind.PERSON && e.person != null ->
+                        Modifier.clickable { a.openPerson(e.person!!) }
+                    else -> Modifier
+                }
+                EntryLine(e, crossed = m.state == "discarded" || m.state == "replaced", modifier = click)
             }
+            unknown.forEach { name -> WhoIs(name, s.peopleNames) { existing -> a.resolveName(m.id, name, existing) } }
             Spacer(Modifier.size(6.dp))
             when (m.state) {
                 "open" -> Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
@@ -215,11 +250,56 @@ private fun DraftCard(m: MessageRow, entries: List<DraftEntry>, a: ConversationA
                         modifier = Modifier.weight(1f).align(Alignment.CenterVertically),
                     )
                     TextButton(onClick = { a.discard(m.id) }) { Text("Discard") }
-                    FilledIconButton(onClick = { a.approve(m.id) }) { Icon(Icons.Default.Check, "Save") }
+                    FilledIconButton(enabled = unknown.isEmpty(), onClick = { a.approve(m.id) }) {
+                        Icon(Icons.Default.Check, "Save")
+                    }
                 }
                 "approved" -> Text("Saved ✓", style = MaterialTheme.typography.labelMedium)
                 "discarded" -> Text("Discarded", style = MaterialTheme.typography.labelMedium)
                 "replaced" -> Text("Replaced by your correction", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+/** "Who is Rafiq?" with the most similar known People and "New person". */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WhoIs(name: String, people: List<String>, choose: (String?) -> Unit) {
+    Column(Modifier.padding(top = 8.dp)) {
+        Text("Who is $name?", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            similarPeople(name, people).forEach { p -> AssistChip(onClick = { choose(p) }, label = { Text("Same as $p") }) }
+            AssistChip(onClick = { choose(null) }, label = { Text("New person") })
+        }
+    }
+}
+
+/** A khata to open, or a merge/rename waiting for the Owner's OK. */
+@Composable
+private fun ActionCard(m: MessageRow, action: Action?, a: ConversationActions) {
+    if (action == null) return
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            if (m.text.isNotBlank()) Text(m.text, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.size(6.dp))
+            when (action.op) {
+                "show_person" -> OutlinedButton(onClick = { a.openPerson(action.person) }) {
+                    Text("Open ${action.person}'s khata")
+                }
+                else -> {
+                    val what = if (action.op == "merge_people") "Merge ${action.person} into ${action.into}"
+                    else "Rename ${action.person} to ${action.into}"
+                    Text(what, fontWeight = FontWeight.SemiBold)
+                    when (m.state) {
+                        "open" -> Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                            TextButton(onClick = { a.discard(m.id) }) { Text("Cancel") }
+                            Button(onClick = { a.confirmAction(m.id) }) { Text("Confirm") }
+                        }
+                        "approved" -> Text("Done ✓", style = MaterialTheme.typography.labelMedium)
+                        else -> Text("Cancelled", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
             }
         }
     }

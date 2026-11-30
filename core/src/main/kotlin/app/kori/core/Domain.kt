@@ -19,6 +19,9 @@ enum class Direction {
 
     /** "<Person> gave me X" */
     @SerialName("received") RECEIVED,
+
+    /** A Write-off: the Owner forgives X of what the Person owes. No money moves. */
+    @SerialName("forgave") FORGAVE,
 }
 
 /**
@@ -37,6 +40,13 @@ data class DraftEntry(
     val person: String? = null,
     val direction: Direction? = null,
     val note: String = "",
+    /**
+     * Set by the app, never the Agent: the name as the Agent heard it, when the Owner said it is an
+     * existing Person ([person] then holds that Person's name). Saved as an Alias on approval.
+     */
+    val heard: String? = null,
+    /** Set by the app: the Owner confirmed [person] is someone new. */
+    @SerialName("confirmed_new") val confirmedNew: Boolean = false,
 )
 
 /** What the Agent decided to do with an Utterance. */
@@ -50,7 +60,21 @@ enum class ReplyType {
 
     /** Just talks: future events, other currencies, things Kori can't do yet. */
     @SerialName("reply") REPLY,
+
+    /** Asks to do something other than record Entries: see [Action]. */
+    @SerialName("action") ACTION,
 }
+
+/** Something the Owner asked for that isn't an Entry. */
+@Serializable
+data class Action(
+    /** "show_person", "merge_people" or "rename_person" */
+    val op: String,
+    /** The Person to show, the one to merge away, or the one to rename. */
+    val person: String,
+    /** For merge: the Person to keep. For rename: the new name. */
+    val into: String? = null,
+)
 
 @Serializable
 data class AgentReply(
@@ -60,6 +84,7 @@ data class AgentReply(
     val entries: List<DraftEntry> = emptyList(),
     /** True when this Draft replaces the Draft that was still open (a spoken fix). */
     @SerialName("replaces_open_draft") val replacesOpenDraft: Boolean = false,
+    val action: Action? = null,
 )
 
 /** One earlier turn of the Conversation, given to the Agent as context. */
@@ -72,6 +97,8 @@ data class AgentContext(
     val categories: List<String>,
     val sources: List<String>,
     val people: List<String>,
+    /** Other spellings the Owner confirmed, by Person name. */
+    val aliases: Map<String, List<String>> = emptyMap(),
     val recentTurns: List<Turn> = emptyList(),
     /** The Draft still waiting for approval, if any. */
     val openDraft: List<DraftEntry>? = null,

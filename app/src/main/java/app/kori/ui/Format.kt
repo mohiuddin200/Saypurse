@@ -24,7 +24,18 @@ fun dayLabel(iso: String, today: LocalDate = LocalDate.now()): String {
 /** The one-line description of an Entry: "Transport", "Gave Rafi", "From Rafi". */
 fun headline(e: DraftEntry): String = when (e.kind) {
     Kind.EXPENSE, Kind.INCOME -> e.label ?: "Other"
-    Kind.PERSON -> if (e.direction == Direction.GAVE) "Gave ${e.person}" else "From ${e.person}"
+    Kind.PERSON -> when (e.direction) {
+        Direction.GAVE -> "Gave ${e.person}"
+        Direction.FORGAVE -> "Forgave ${e.person}"
+        else -> "From ${e.person}"
+    }
+}
+
+/** How a Person Transaction reads on a khata or Statement, from the Owner's side. */
+fun directionWords(d: Direction, person: String): String = when (d) {
+    Direction.GAVE -> "You gave"
+    Direction.RECEIVED -> "$person gave"
+    Direction.FORGAVE -> "Forgiven"
 }
 
 fun kindName(k: Kind): String = when (k) {

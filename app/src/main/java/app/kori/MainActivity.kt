@@ -28,7 +28,11 @@ import app.kori.data.WavRecorder
 import app.kori.ui.ConversationActions
 import app.kori.ui.ConversationScreen
 import app.kori.ui.ConversationState
+import android.widget.Toast
+import app.kori.ui.PeopleScreen
+import app.kori.ui.PersonScreen
 import app.kori.ui.SettingsScreen
+import app.kori.ui.Statement
 import app.kori.ui.SetupScreen
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -39,9 +43,12 @@ class MainActivity : ComponentActivity() {
     private val app get() = application as KoriApp
     private val repo get() = app.repo
 
-    private enum class Screen { SETUP, CONVERSATION, SETTINGS }
+    private enum class Screen { SETUP, CONVERSATION, SETTINGS, PEOPLE, PERSON }
 
     private var screen by mutableStateOf(Screen.CONVERSATION)
+    private var personId by mutableStateOf<Long?>(null)
+    /** Where Back goes from a Person page. */
+    private var personFrom by mutableStateOf(Screen.CONVERSATION)
     private var recordingSeconds by mutableStateOf<Int?>(null)
     private val recorder = WavRecorder()
     private var recordingFile: File? = null
@@ -75,6 +82,8 @@ class MainActivity : ComponentActivity() {
         val sources by repo.labels(Kind.INCOME).collectAsState(initial = emptyList())
         val busy by repo.busy.collectAsState()
         val offline by repo.offline.collectAsState()
+        val knownNames by repo.knownNames.collectAsState(initial = emptySet())
+        val people by repo.people.collectAsState(initial = emptyList())
 
         when (screen) {
             Screen.SETUP -> SetupScreen(repo.settings) { screen = Screen.CONVERSATION }
@@ -89,6 +98,49 @@ class MainActivity : ComponentActivity() {
                     onBack = { screen = Screen.CONVERSATION },
                 )
             }
+            Screen.PEOPLE -> {
+                BackHandler { screen = Screen.CONVERSATION }
+                PeopleScreen(
+                    people = people,
+                    open = { id -> personId = id; personFrom = Screen.PEOPLE; screen = Screen.PERSON },
+                    onBack = { screen = Screen.CONVERSATION },
+                )
+            }
+            Screen.PERSON -> {
+                val pl = people.firstOrNull { it.person.id == personId }
+                BackHandler { screen = personFrom }
+                if (pl == null) {
+                    // Merged away or not loaded yet.
+                    LaunchedEffect(people) { if (people.isNotEmpty()) screen = personFrom }
+                } else {
+                    PersonScreen(
+                        pl = pl,
+                        others = people.filter { it.person.id != pl.person.id },
+                        onShare = { lines ->
+                            val bmp = Statement.render(
+                                owner = repo.settings.ownerName,
+                                person = pl.person.name,
+                                lines = lines,
+                                balance = pl.ledger.balance,
+                                settledOn = pl.ledger.lastSettled(),
+                            )
+                            Statement.share(this, bmp, pl.person.name)
+                        },
+                        onRename = { n ->
+                            app.scope.launch {
+                                repo.renamePerson(pl.person.id, n)?.let { msg ->
+                                    runOnUiThread { Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show() }
+                                }
+                            }
+                        },
+                        onMerge = { into ->
+                            app.scope.launch { repo.mergePeople(pl.person.id, into) }
+                            personId = into
+                        },
+                        onBack = { screen = personFrom },
+                    )
+                }
+            }
             Screen.CONVERSATION -> ConversationScreen(
                 ConversationState(
                     messages = messages,
@@ -98,6 +150,9 @@ class MainActivity : ComponentActivity() {
                     categories = categories.map { it.name },
                     sources = sources.map { it.name },
                     draftOf = repo::draftOf,
+                    actionOf = repo::actionOf,
+                    knownNames = knownNames,
+                    peopleNames = people.map { it.person.name },
                 ),
                 ConversationActions(
                     send = { t -> app.scope.launch { repo.sendText(t) } },
@@ -106,8 +161,35 @@ class MainActivity : ComponentActivity() {
                     discard = { id -> app.scope.launch { repo.discard(id) } },
                     editDraft = { id, entries -> app.scope.launch { repo.editDraft(id, entries) } },
                     openSettings = { screen = Screen.SETTINGS },
+                    resolveName = { id, heard, existing -> app.scope.launch { resolveName(id, heard, existing) } },
+                    confirmAction = { id -> app.scope.launch { repo.confirmAction(id) } },
+                    openPerson = { name -> openPerson(name) },
+                    openPeople = { screen = Screen.PEOPLE },
                 ),
             )
+        }
+    }
+
+    private suspend fun resolveName(messageId: Long, heard: String, existing: String?) {
+        val m = repo.messageById(messageId) ?: return
+        val updated = repo.draftOf(m).map { e ->
+            if (e.person != heard) e
+            else if (existing == null) e.copy(confirmedNew = true)
+            else e.copy(person = existing, heard = heard)
+        }
+        repo.editDraft(messageId, updated)
+    }
+
+    private fun openPerson(name: String) {
+        lifecycleScope.launch {
+            val p = repo.findPerson(name)
+            if (p == null) {
+                Toast.makeText(this@MainActivity, "No khata for $name yet.", Toast.LENGTH_SHORT).show()
+            } else {
+                personId = p.id
+                personFrom = Screen.CONVERSATION
+                screen = Screen.PERSON
+            }
         }
     }
 

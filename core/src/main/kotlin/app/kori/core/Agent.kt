@@ -91,6 +91,21 @@ class Agent(private val config: ModelConfig) {
     )
 }
 
+/** Maps confirmed Aliases and different capitalisation onto each Person's saved name. Exact, no AI guessing. */
+fun resolveNames(reply: AgentReply, ctx: AgentContext): AgentReply {
+    val lookup = buildMap {
+        ctx.people.forEach { put(it.lowercase().trim(), it) }
+        ctx.aliases.forEach { (name, aliases) -> aliases.forEach { put(it.lowercase().trim(), name) } }
+    }
+    fun canon(n: String?) = n?.let { lookup[it.lowercase().trim()] ?: it }
+    return reply.copy(
+        entries = reply.entries.map { it.copy(person = canon(it.person)) },
+        action = reply.action?.let { a ->
+            a.copy(person = canon(a.person)!!, into = if (a.op == "merge_people") canon(a.into) else a.into)
+        },
+    )
+}
+
 internal fun apiError(body: String): String? = runCatching {
     json.parseToJsonElement(body).jsonObject["error"]?.let { e ->
         (e as? JsonObject)?.get("message")?.jsonPrimitive?.content ?: e.jsonPrimitive.content
@@ -102,9 +117,20 @@ internal fun apiError(body: String): String? = runCatching {
  * are dropped; if none survive, the Owner gets a Follow-up instead of a broken Draft.
  */
 fun parseReply(content: String, ctx: AgentContext): AgentReply {
-    val reply = runCatching { json.decodeFromString(AgentReply.serializer(), content) }
+    val parsed = runCatching { json.decodeFromString(AgentReply.serializer(), content) }
         .getOrElse { return AgentReply(ReplyType.REPLY, "Sorry, I didn't get that. Could you say it again?") }
-    if (reply.type != ReplyType.DRAFT) return reply.copy(entries = emptyList())
+    val reply = resolveNames(parsed, ctx)
+    if (reply.type == ReplyType.ACTION) {
+        val a = reply.action
+        val ok = a != null && a.person.isNotBlank() && when (a.op) {
+            "show_person" -> true
+            "merge_people", "rename_person" -> !a.into.isNullOrBlank()
+            else -> false
+        }
+        return if (ok) reply.copy(entries = emptyList())
+        else AgentReply(ReplyType.REPLY, reply.message.ifBlank { "Sorry, I couldn't do that." })
+    }
+    if (reply.type != ReplyType.DRAFT) return reply.copy(entries = emptyList(), action = null)
 
     val known = (ctx.categories + ctx.sources).associateBy { it.lowercase() }
     val fixed = reply.entries.mapNotNull { e ->
@@ -135,6 +161,12 @@ fun parseReply(content: String, ctx: AgentContext): AgentReply {
     return reply.copy(entries = fixed)
 }
 
+private fun knownPeople(ctx: AgentContext): String =
+    ctx.people.joinToString { p ->
+        val also = ctx.aliases[p].orEmpty()
+        if (also.isEmpty()) p else "$p (also said as ${also.joinToString()})"
+    }.ifBlank { "(none yet)" }
+
 fun systemPrompt(ctx: AgentContext): String {
     val weekday = ctx.today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
     val turns = ctx.recentTurns.takeLast(10).joinToString("\n") {
@@ -153,7 +185,9 @@ Today is $weekday, ${ctx.today}. Timezone Asia/Dhaka.
 - "expense": money spent and gone for good. Needs "label" = one Category.
 - "income": money received for good, not owed back. Needs "label" = one Source.
 - "person": money between the Owner and a Person, which will be settled later. Needs "person" and
-  "direction": "gave" (Owner gave the Person money) or "received" (the Person gave the Owner money).
+  "direction": "gave" (Owner gave the Person money), "received" (the Person gave the Owner money), or
+  "forgave" (a Write-off: the Owner forgives part or all of what the Person owes; no money moves.
+  "Rafir 200 taka maaf kore dilam", "forget the 300 Tanvir owes me", "he doesn't need to pay").
   Lending, borrowing, repaying and being repaid are ALL "person" entries; only the direction differs.
   A "person" entry is never also an expense or income.
 
@@ -185,7 +219,7 @@ Today is $weekday, ${ctx.today}. Timezone Asia/Dhaka.
    Transport = rickshaw, CNG, bus, Uber/Pathao, fuel. Food = eating out, snacks, tea, delivery.
    Groceries = bazar, rice, oil, vegetables. Mobile & Internet = recharge, data, WiFi and internet bills.
    Bills = electricity, gas, water, other utility bills.
-10. Known People: ${ctx.people.joinToString().ifBlank { "(none yet)" }}. If a name is the same as a known Person
+10. Known People: ${knownPeople(ctx)}. If a name is the same as a known Person
     written differently (another script or spelling: রাফি = Rafi, Tanveer = Tanvir), use the known spelling.
     A different name stays different (Rafiq is not Rafi): keep it as said and still make the Draft; never ask about
     names, the app handles new People. Write names in English letters,
@@ -193,9 +227,15 @@ Today is $weekday, ${ctx.today}. Timezone Asia/Dhaka.
 11. "note": a few words in English describing the Entry (e.g. "rickshaw home to university").
 12. If there is an open Draft and the Owner corrects it ("no, 150", "that was yesterday", "make it transport"),
     return the whole corrected Draft with "replaces_open_draft": true.
-13. Questions about past spending, edits to saved Entries and deletions are coming in a later version: for now reply
-    type "reply" saying you can't do that yet.
-14. "message": one short friendly line in the Owner's language (Bangla script if they spoke Bangla,
+13. Requests about People are type "action" with "action": {"op", "person", "into"}:
+    - "show Rafi's khata", "how much does Rafi owe me", "Rafi er hisab dekhao" -> {"op": "show_person", "person": "Rafi"}
+    - "Rafiul and Rafi are the same person" -> {"op": "merge_people", "person": "Rafiul", "into": "Rafi"}
+      ("person" is the one that goes away, "into" the one kept; keep the known Person if only one is known.)
+    - "rename Rafi to Rafi Ahmed" -> {"op": "rename_person", "person": "Rafi", "into": "Rafi Ahmed"}
+    Use the known spelling for People in actions.
+14. Other questions about past spending, edits to saved Entries and deletions are coming in a later version:
+    for now reply type "reply" saying you can't do that yet.
+15. "message": one short friendly line in the Owner's language (Bangla script if they spoke Bangla,
     English if they spoke English) summarising what you understood or asking your question.
 
 ## Recent Conversation
@@ -206,11 +246,12 @@ $open
 
 ## Output
 Reply with JSON only:
-{"type": "draft" | "follow_up" | "reply",
+{"type": "draft" | "follow_up" | "reply" | "action",
  "message": "...",
  "replaces_open_draft": false,
  "entries": [{"kind": "expense|income|person", "amount": 0, "date": "YYYY-MM-DD",
               "label": "Category or Source, or null", "person": "name or null",
-              "direction": "gave|received or null", "note": "..."}]}
+              "direction": "gave|received|forgave or null", "note": "..."}],
+ "action": null}
 """.trimIndent()
 }

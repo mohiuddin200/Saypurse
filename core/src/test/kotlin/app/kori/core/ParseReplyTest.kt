@@ -51,4 +51,21 @@ class ParseReplyTest {
     fun `garbage becomes a polite reply`() {
         assertEquals(ReplyType.REPLY, parseReply("not json", ctx).type)
     }
+
+    @Test
+    fun `confirmed aliases and capitalisation map to the saved name`() {
+        val c = ctx.copy(people = listOf("Rafi"), aliases = mapOf("Rafi" to listOf("Rafiq")))
+        val r = parseReply(
+            """{"type":"draft","entries":[
+                {"kind":"person","amount":700,"date":"2026-11-30","person":"Rafiq","direction":"gave"},
+                {"kind":"person","amount":100,"date":"2026-11-30","person":"rafi","direction":"received"}]}""", c,
+        )
+        assertEquals(listOf("Rafi", "Rafi"), r.entries.map { it.person })
+    }
+
+    @Test
+    fun `actions without what they need become a plain reply`() {
+        val r = parseReply("""{"type":"action","message":"","action":{"op":"merge_people","person":"Rafiul"}}""", ctx)
+        assertEquals(ReplyType.REPLY, r.type)
+    }
 }

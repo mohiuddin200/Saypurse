@@ -1,6 +1,7 @@
 package app.kori.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -38,6 +39,14 @@ data class EntryRow(
 data class PersonRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
+)
+
+/** Another spelling or nickname the Owner confirmed for a Person. [key] is the lowercased alias. */
+@Entity(tableName = "aliases", indices = [Index("personId")])
+data class AliasRow(
+    @PrimaryKey val key: String,
+    val alias: String,
+    val personId: Long,
 )
 
 /** One item on the Owner's Category list (kind "expense") or Source list (kind "income"). */
@@ -102,6 +111,58 @@ interface KoriDao {
     suspend fun personByName(name: String): PersonRow?
 
     @Insert suspend fun insertPerson(p: PersonRow): Long
+
+    @Query("SELECT * FROM people ORDER BY name")
+    fun peopleFlow(): Flow<List<PersonRow>>
+
+    @Query("SELECT * FROM people WHERE id = :id")
+    suspend fun person(id: Long): PersonRow?
+
+    @Query("SELECT * FROM aliases")
+    suspend fun aliases(): List<AliasRow>
+
+    @Query("SELECT * FROM aliases")
+    fun aliasesFlow(): Flow<List<AliasRow>>
+
+    @Query("SELECT * FROM aliases WHERE `key` = :key")
+    suspend fun alias(key: String): AliasRow?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAlias(a: AliasRow)
+
+    @Query("SELECT * FROM entries WHERE kind = 'person'")
+    fun personEntries(): Flow<List<EntryRow>>
+
+    @Query("UPDATE entries SET personId = :into WHERE personId = :from")
+    suspend fun moveEntries(from: Long, into: Long)
+
+    @Query("UPDATE aliases SET personId = :into WHERE personId = :from")
+    suspend fun moveAliases(from: Long, into: Long)
+
+    @Query("DELETE FROM people WHERE id = :id")
+    suspend fun deletePerson(id: Long)
+
+    @Query("UPDATE people SET name = :name WHERE id = :id")
+    suspend fun setPersonName(id: Long, name: String)
+
+    /** Finds a Person by saved name or confirmed Alias. */
+    suspend fun findPerson(name: String): PersonRow? =
+        personByName(name.trim()) ?: alias(name.lowercase().trim())?.let { person(it.personId) }
+
+    /** All of [from]'s Entries and Aliases move to [into]; [from]'s name becomes an Alias of [into]. */
+    @Transaction
+    suspend fun mergePeople(from: PersonRow, into: PersonRow) {
+        moveEntries(from.id, into.id)
+        moveAliases(from.id, into.id)
+        deletePerson(from.id)
+        insertAlias(AliasRow(from.name.lowercase().trim(), from.name, into.id))
+    }
+
+    /** The old name stays as an Alias, so the Agent still recognises it. */
+    @Transaction
+    suspend fun renamePerson(p: PersonRow, newName: String) {
+        setPersonName(p.id, newName.trim())
+        insertAlias(AliasRow(p.name.lowercase().trim(), p.name, p.id))
+    }
     @Insert suspend fun insertEntries(rows: List<EntryRow>)
 
     @Query("SELECT COUNT(*) FROM entries")
@@ -109,11 +170,15 @@ interface KoriDao {
 
     /** Saves an approved Draft in one go: new labels, new People, the Entries, and the Draft's new state. */
     @Transaction
-    suspend fun saveDraft(message: MessageRow, labels: List<LabelRow>, entries: List<Pair<EntryRow, String?>>) {
+    suspend fun saveDraft(message: MessageRow, labels: List<LabelRow>, entries: List<Triple<EntryRow, String?, String?>>) {
         insertLabels(labels)
-        val rows = entries.map { (row, personName) ->
+        val rows = entries.map { (row, personName, heard) ->
             if (personName == null) row else {
-                val id = personByName(personName)?.id ?: insertPerson(PersonRow(name = personName))
+                val id = findPerson(personName)?.id ?: insertPerson(PersonRow(name = personName.trim()))
+                // The Owner said this unfamiliar name is an existing Person: remember it.
+                if (heard != null && !heard.equals(personName, true)) {
+                    insertAlias(AliasRow(heard.lowercase().trim(), heard.trim(), id))
+                }
                 row.copy(personId = id)
             }
         }
@@ -122,7 +187,11 @@ interface KoriDao {
     }
 }
 
-@Database(entities = [EntryRow::class, PersonRow::class, LabelRow::class, MessageRow::class], version = 1)
+@Database(
+    entities = [EntryRow::class, PersonRow::class, LabelRow::class, MessageRow::class, AliasRow::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class KoriDb : RoomDatabase() {
     abstract fun dao(): KoriDao
 

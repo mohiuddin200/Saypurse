@@ -48,3 +48,11 @@
 {"id":48,"say":"that was yesterday","type":"draft","replaces":true,"open":[{"kind":"expense","amount":250,"date":"2026-11-30","label":"Food","note":"lunch"}],"entries":[{"kind":"expense","amount":250,"label":"Food","date":"2026-11-29"}]}
 {"id":49,"say":"Rafiq ke 700 dilam","type":"draft","entries":[{"kind":"person","amount":700,"person":"Rafiq","direction":"gave"}]}
 {"id":50,"say":"Abbu gave me 5000 as a loan for the laptop, I'll pay back","type":"draft","entries":[{"kind":"person","amount":5000,"direction":"received"}]}
+{"id":51,"say":"রাফির ২০০ টাকা মাফ করে দিলাম","type":"draft","entries":[{"kind":"person","amount":200,"person":"Rafi","direction":"forgave"}]}
+{"id":52,"say":"forget the 300 Tanvir owes me, he doesn't need to pay","type":"draft","entries":[{"kind":"person","amount":300,"person":"Tanvir","direction":"forgave"}]}
+{"id":53,"say":"show Rafi's khata","type":"action","action":{"op":"show_person","person":"Rafi"}}
+{"id":54,"say":"রাফির হিসাব দেখাও","type":"action","action":{"op":"show_person","person":"Rafi"}}
+{"id":55,"say":"how much does Tanvir owe me?","type":"action","action":{"op":"show_person","person":"Tanvir"}}
+{"id":56,"say":"Rafiul and Rafi are the same person","type":"action","action":{"op":"merge_people","person":"Rafiul","into":"Rafi"}}
+{"id":57,"say":"rename Mehedi to Mehedi Hasan","type":"action","action":{"op":"rename_person","person":"Mehedi","into":"Mehedi Hasan"}}
+{"id":58,"say":"Rafiq ke 700 dilam","aliases":{"Rafi":["Rafiq"]},"type":"draft","entries":[{"kind":"person","amount":700,"person":"Rafi","direction":"gave"}]}

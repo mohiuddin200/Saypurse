@@ -76,10 +76,11 @@ fun EditEntryDialog(
                 if (kind == Kind.PERSON) {
                     OutlinedTextField(person, { person = it }, label = { Text("Person") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        listOf(Direction.GAVE to "I gave", Direction.RECEIVED to "They gave me").forEachIndexed { i, (d, t) ->
+                        listOf(Direction.GAVE to "I gave", Direction.RECEIVED to "They gave", Direction.FORGAVE to "Forgive")
+                            .forEachIndexed { i, (d, t) ->
                             SegmentedButton(
                                 selected = direction == d, onClick = { direction = d },
-                                shape = SegmentedButtonDefaults.itemShape(i, 2),
+                                shape = SegmentedButtonDefaults.itemShape(i, 3),
                             ) { Text(t) }
                         }
                     }

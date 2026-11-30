@@ -39,6 +39,8 @@ data class GoldenCase(
     val turns: List<GoldenTurn> = emptyList(),
     val open: List<DraftEntry>? = null,
     val replaces: Boolean = false,
+    val action: Action? = null,
+    val aliases: Map<String, List<String>> = emptyMap(),
 )
 
 val GOLDEN_TODAY: LocalDate = LocalDate.of(2026, 11, 30) // a Monday
@@ -55,6 +57,12 @@ fun check(case: GoldenCase, got: AgentReply): List<String> {
     val problems = mutableListOf<String>()
     if (got.type != case.type) problems += "type ${got.type} (wanted ${case.type})"
     if (case.replaces && !got.replacesOpenDraft) problems += "did not replace the open Draft"
+    case.action?.let { want ->
+        val a = got.action
+        if (a == null || a.op != want.op || !a.person.equals(want.person, true) ||
+            (want.into != null && !a.into.equals(want.into, true))
+        ) problems += "action $a (wanted $want)"
+    }
     if (case.type != ReplyType.DRAFT) return problems
 
     val remaining = got.entries.toMutableList()
@@ -93,6 +101,7 @@ fun main(args: Array<String>) {
                     val ctx = AgentContext(
                         today = GOLDEN_TODAY, ownerName = "Mohiuddin",
                         categories = STARTER_CATEGORIES, sources = STARTER_SOURCES, people = GOLDEN_PEOPLE,
+                        aliases = case.aliases,
                         recentTurns = case.turns.map { Turn(it.owner, it.text) }, openDraft = case.open,
                     )
                     val got = runCatching { agent.handle(case.say, ctx) }
@@ -110,7 +119,7 @@ fun main(args: Array<String>) {
         } else {
             println("✗ %2d  %s".format(case.id, case.say))
             got.getOrNull()?.let { r ->
-                println("      got ${r.type}: ${r.message}")
+                println("      got ${r.type}: ${r.message} ${r.action ?: ""}")
                 r.entries.forEach { println("        ${it.kind} ${it.amount} ${it.label ?: ""}${it.person ?: ""} ${it.direction ?: ""} ${it.date}") }
             }
             problems.forEach { println("      - $it") }
