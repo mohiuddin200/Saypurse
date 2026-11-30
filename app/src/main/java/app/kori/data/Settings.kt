@@ -46,6 +46,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("app_lock", true)
         set(v) = prefs.edit().putBoolean("app_lock", v).apply()
 
+    /** When the last Backup was written (epoch ms), 0 if never. */
+    var lastBackupAt: Long
+        get() = prefs.getLong("last_backup_at", 0)
+        set(v) = prefs.edit().putLong("last_backup_at", v).apply()
+
     val isSetUp: Boolean
         get() = ownerName.isNotBlank() && deepseekKey.isNotBlank() &&
             (geminiKey.isNotBlank() || groqKey.isNotBlank())

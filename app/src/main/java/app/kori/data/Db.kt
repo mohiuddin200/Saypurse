@@ -102,6 +102,45 @@ interface KoriDao {
     @Query("DELETE FROM entries WHERE id IN (:ids)")
     suspend fun deleteEntries(ids: List<Long>)
 
+    // ---- Backup and restore ----
+    @Query("SELECT * FROM entries ORDER BY id") suspend fun allEntries(): List<EntryRow>
+    @Query("SELECT * FROM labels") suspend fun allLabels(): List<LabelRow>
+    @Query("DELETE FROM entries") suspend fun clearEntries()
+    @Query("DELETE FROM people") suspend fun clearPeople()
+    @Query("DELETE FROM aliases") suspend fun clearAliases()
+    @Query("DELETE FROM labels") suspend fun clearLabels()
+    @Query("DELETE FROM messages") suspend fun clearMessages()
+    @Insert suspend fun insertPeople(rows: List<PersonRow>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAliases(rows: List<AliasRow>)
+
+    /** Restore: everything is replaced in one go, or nothing changes. */
+    @Transaction
+    suspend fun replaceAll(labels: List<LabelRow>, people: List<PersonRow>, aliases: List<AliasRow>, entries: List<EntryRow>) {
+        clearEntries(); clearAliases(); clearPeople(); clearLabels(); clearMessages()
+        insertLabels(labels)
+        insertPeople(people)
+        insertAliases(aliases)
+        insertEntries(entries)
+    }
+
+    /** Old Conversation goes; Drafts still waiting and Pending Utterances stay. Entries are never touched. */
+    @Query("DELETE FROM messages WHERE createdAt < :before AND state NOT IN ('open', 'pending')")
+    suspend fun trimMessages(before: Long): Int
+
+    @Query("SELECT COUNT(*) FROM entries WHERE kind = :kind AND label = :name")
+    suspend fun countWithLabel(kind: String, name: String): Int
+
+    /** Deleting a Category or Source moves its Entries to "Other" first. */
+    @Transaction
+    suspend fun deleteLabelMovingToOther(kind: String, name: String) {
+        insertLabels(listOf(LabelRow(kind, "Other", 999)))
+        moveLabel(kind, name, "Other")
+        deleteLabel(kind, name)
+    }
+
+    @Query("UPDATE entries SET label = :to WHERE kind = :kind AND label = :from")
+    suspend fun moveLabel(kind: String, from: String, to: String)
+
     /** Applies an approved Correction in one go. [updates] pairs each changed row with its Person's name. */
     @Transaction
     suspend fun applyCorrection(message: MessageRow, labels: List<LabelRow>, updates: List<Pair<EntryRow, String?>>, deletes: List<Long>) {

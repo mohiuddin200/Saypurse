@@ -16,6 +16,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,7 +35,7 @@ import kotlinx.coroutines.withContext
 
 /** First launch: name, keys (DeepSeek checked with one call), then straight into the Conversation. */
 @Composable
-fun SetupScreen(settings: Settings, onDone: () -> Unit) {
+fun SetupScreen(settings: Settings, onRestore: () -> Unit, onDone: () -> Unit) {
     var name by remember { mutableStateOf(settings.ownerName) }
     var deepseek by remember { mutableStateOf(settings.deepseekKey) }
     var gemini by remember { mutableStateOf(settings.geminiKey) }
@@ -84,6 +85,9 @@ fun SetupScreen(settings: Settings, onDone: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             if (checking) CircularProgressIndicator(Modifier.height(20.dp)) else Text("Start")
+        }
+        TextButton(onClick = onRestore, modifier = Modifier.fillMaxWidth()) {
+            Text("Moving from another phone? Restore a backup")
         }
         Text(
             "Your keys are stored encrypted on this phone only. Your Entries never leave the phone; " +

@@ -22,6 +22,13 @@ import app.kori.ui.ConversationActions
 import app.kori.ui.ConversationScreen
 import app.kori.ui.ConversationState
 import android.widget.Toast
+import android.content.Intent
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.core.content.FileProvider
+import app.kori.core.BackupFile
+import app.kori.core.summary
 import app.kori.ui.PeopleScreen
 import app.kori.ui.PersonScreen
 import app.kori.ui.SettingsScreen
@@ -49,6 +56,35 @@ class MainActivity : FragmentActivity() {
     private val recorder = WavRecorder()
     private var recordingFile: File? = null
     private var ticker: Job? = null
+
+    /** A Backup the Owner picked, waiting for "Replace everything?" */
+    private var restoreCandidate by mutableStateOf<BackupFile?>(null)
+
+    private val pickBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@registerForActivityResult
+        app.backups.read(uri).fold(
+            { restoreCandidate = it },
+            { Toast.makeText(this, it.message ?: "Couldn't read that file.", Toast.LENGTH_LONG).show() },
+        )
+    }
+
+    private fun backupNow() {
+        lifecycleScope.launch {
+            val file = runCatching { app.backups.write(auto = false) }.getOrElse {
+                Toast.makeText(this@MainActivity, "Backup failed: ${it.message}", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            Toast.makeText(this@MainActivity, "Saved to Downloads/Kori", Toast.LENGTH_SHORT).show()
+            val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file)
+            startActivity(
+                Intent.createChooser(
+                    Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, uri)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                    "Keep a copy of your Kori backup",
+                ),
+            )
+        }
+    }
 
     private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startRecording()
@@ -98,8 +134,34 @@ class MainActivity : FragmentActivity() {
             LockedScreen { AppLock.prompt(this) { locked = false; app.lastSeenUnlocked = System.currentTimeMillis() } }
             return
         }
+        restoreCandidate?.let { b ->
+            AlertDialog(
+                onDismissRequest = { restoreCandidate = null },
+                title = { Text("Replace everything?") },
+                text = {
+                    Text(
+                        "This backup has ${b.summary()}. Restoring replaces ALL entries, people and lists in Kori now, " +
+                            "and clears the conversation. This can't be undone.",
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        restoreCandidate = null
+                        lifecycleScope.launch {
+                            app.backups.restore(b)
+                            Toast.makeText(this@MainActivity, "Restored ${b.summary()}", Toast.LENGTH_LONG).show()
+                            if (repo.settings.isSetUp) screen = Screen.CONVERSATION
+                        }
+                    }) { Text("Replace") }
+                },
+                dismissButton = { TextButton(onClick = { restoreCandidate = null }) { Text("Cancel") } },
+            )
+        }
         when (screen) {
-            Screen.SETUP -> SetupScreen(repo.settings) { screen = Screen.CONVERSATION }
+            Screen.SETUP -> SetupScreen(
+                repo.settings,
+                onRestore = { pickBackup.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
+            ) { screen = Screen.CONVERSATION }
             Screen.SETTINGS -> {
                 BackHandler { screen = Screen.CONVERSATION }
                 SettingsScreen(
@@ -108,6 +170,14 @@ class MainActivity : FragmentActivity() {
                     sources = sources.map { it.name },
                     addLabel = { k, n -> app.scope.launch { repo.addLabel(k, n) } },
                     removeLabel = { k, n -> app.scope.launch { repo.removeLabel(k, n) } },
+                    labelUse = { k, n -> repo.labelUse(k, n) },
+                    lastBackup = repo.settings.lastBackupAt.let { t ->
+                        if (t == 0L) "never" else java.text.DateFormat.getDateTimeInstance(
+                            java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT,
+                        ).format(java.util.Date(t))
+                    },
+                    onBackupNow = { backupNow() },
+                    onRestore = { pickBackup.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
                     onBack = { screen = Screen.CONVERSATION },
                 )
             }

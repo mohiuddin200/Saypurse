@@ -21,6 +21,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -30,6 +33,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,8 +50,21 @@ fun SettingsScreen(
     sources: List<String>,
     addLabel: (Kind, String) -> Unit,
     removeLabel: (Kind, String) -> Unit,
+    /** How many Entries use a Category/Source, asked before deleting it. */
+    labelUse: suspend (Kind, String) -> Int,
+    lastBackup: String,
+    onBackupNow: () -> Unit,
+    onRestore: () -> Unit,
     onBack: () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
+    var confirmRemove by remember { mutableStateOf<Triple<Kind, String, Int>?>(null) }
+    fun askRemove(k: Kind, l: String) {
+        scope.launch {
+            val n = labelUse(k, l)
+            if (n == 0) removeLabel(k, l) else confirmRemove = Triple(k, l, n)
+        }
+    }
     var name by remember { mutableStateOf(settings.ownerName) }
     var deepseek by remember { mutableStateOf(settings.deepseekKey) }
     var gemini by remember { mutableStateOf(settings.geminiKey) }
@@ -94,11 +112,36 @@ fun SettingsScreen(
             OutlinedTextField(model, { model = it }, label = { Text("Model") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(baseUrl, { baseUrl = it }, label = { Text("API address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
-            LabelEditor("Categories (for Expenses)", categories, { addLabel(Kind.EXPENSE, it) }, { removeLabel(Kind.EXPENSE, it) })
-            LabelEditor("Sources (for Income)", sources, { addLabel(Kind.INCOME, it) }, { removeLabel(Kind.INCOME, it) })
+            LabelEditor("Categories (for Expenses)", categories, { addLabel(Kind.EXPENSE, it) }, { askRemove(Kind.EXPENSE, it) })
+            LabelEditor("Sources (for Income)", sources, { addLabel(Kind.INCOME, it) }, { askRemove(Kind.INCOME, it) })
+
+            HorizontalDivider()
+            Text("Backup", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Kori saves a backup to Downloads/Kori every week. Keep a copy somewhere else too, " +
+                    "like Google Drive: if the phone is lost, that copy is all there is. Backups hold your entries, " +
+                    "people and lists, not your API keys.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text("Last backup: $lastBackup", style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onBackupNow) { Text("Back up now") }
+                OutlinedButton(onClick = onRestore) { Text("Restore…") }
+            }
+            HorizontalDivider()
 
             Button(onClick = { save(); onBack() }, modifier = Modifier.fillMaxWidth()) { Text("Save") }
         }
+    }
+
+    confirmRemove?.let { (k, l, n) ->
+        AlertDialog(
+            onDismissRequest = { confirmRemove = null },
+            title = { Text("Delete $l?") },
+            text = { Text("$n ${if (n == 1) "entry uses" else "entries use"} $l. They will move to Other.") },
+            confirmButton = { TextButton(onClick = { removeLabel(k, l); confirmRemove = null }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { confirmRemove = null }) { Text("Cancel") } },
+        )
     }
 }
 
