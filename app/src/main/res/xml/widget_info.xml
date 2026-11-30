@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Resizable: 1x1 is a mic button, a row is the "Tell Saypurse" bar, two rows or more add this month. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
     android:initialLayout="@layout/widget_mic"
-    android:minWidth="56dp"
-    android:minHeight="56dp"
     android:previewLayout="@layout/widget_mic"
-    android:resizeMode="none"
-    android:targetCellWidth="1"
+    android:minWidth="250dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="40dp"
+    android:minResizeHeight="40dp"
+    android:maxResizeWidth="600dp"
+    android:maxResizeHeight="300dp"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
     android:targetCellHeight="1"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="10800000"
     android:widgetCategory="home_screen|keyguard" />

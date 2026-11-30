@@ -383,6 +383,7 @@ class MainActivity : FragmentActivity() {
                 ConversationActions(
                     send = { t -> app.scope.launch { repo.sendText(t) } },
                     toggleMic = { if (recordingSeconds == null) startRecordingWithPermission() else stopRecording() },
+                    cancelMic = { cancelRecording() },
                     approve = { id -> app.scope.launch { repo.approve(id) } },
                     discard = { id -> app.scope.launch { repo.discard(id) } },
                     editDraft = { id, entries -> app.scope.launch { repo.editDraft(id, entries) } },
@@ -476,8 +477,24 @@ class MainActivity : FragmentActivity() {
             file.delete() // an accidental tap
             return
         }
+        if (!recorder.heardVoice) {
+            // Nobody spoke: sending silence makes speech-to-text invent words, and so a made-up Entry.
+            file.delete()
+            toast("I didn't hear anything, so nothing was sent.")
+            return
+        }
         // The words come back for a look first (state "review"), so a misheard name can be fixed before sending.
         app.scope.launch { repo.sendVoice(file, review = true) }
+    }
+
+    /** ✕ while recording: stop and throw the recording away. */
+    private fun cancelRecording() {
+        val file = recordingFile ?: return
+        ticker?.cancel()
+        recorder.stop(file)
+        file.delete()
+        recordingSeconds = null
+        recordingFile = null
     }
 
     private companion object {

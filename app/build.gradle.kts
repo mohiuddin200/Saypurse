@@ -67,6 +67,7 @@ dependencies {
     // biometric 1.1.0 drags in Fragment 1.2, whose FragmentActivity loses permission/file-picker results.
     implementation("androidx.fragment:fragment-ktx:1.8.6")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
+    implementation("androidx.glance:glance-appwidget:1.1.1")
 
     val room = "2.7.1"
     implementation("androidx.room:room-runtime:$room")

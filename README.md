@@ -60,7 +60,7 @@ Going somewhere as a group? Start a **Trip**, then just say who paid for what. S
 A calm view of each month: what came in, what went out, and where it went, by category.
 
 ### ⚡ Quick Capture
-A **home-screen widget** and a **Quick Settings tile** let you record *"rickshaw 40"* from a locked phone in about three seconds, without opening the app. Quick Capture can only *add*, so nothing can be read without unlocking.
+A **home-screen widget** and a **Quick Settings tile** let you record *"rickshaw 40"* from a locked phone in about three seconds, without opening the app. The widget resizes: one cell is a mic button, a row is a "Tell Saypurse" bar, and two rows can also show this month's spending (only if you turn that on in Settings). Tapping it slides up a sheet whose mic swells, shakes and glows with your voice, so you can see it hearing you; Cancel throws the recording away at once. Quick Capture can only *add*, so with the totals left off nothing can be read without unlocking.
 
 ### 🛡️ Private and safe
 - 🔐 Optional **fingerprint / PIN lock**.

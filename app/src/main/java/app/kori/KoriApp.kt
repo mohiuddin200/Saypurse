@@ -7,10 +7,16 @@ import app.kori.data.Backups
 import app.kori.data.KoriDb
 import app.kori.data.KoriRepository
 import app.kori.data.Settings
+import app.kori.capture.SaypurseWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import java.time.YearMonth
 
+@OptIn(kotlinx.coroutines.FlowPreview::class)
 class KoriApp : Application() {
     val scope = CoroutineScope(SupervisorJob())
     lateinit var repo: KoriRepository
@@ -32,6 +38,13 @@ class KoriApp : Application() {
             repo.trimConversation()
         }
         Backups.scheduleWeekly(this)
+
+        // Keep the home-screen widget's month in step with every saved, changed or deleted Entry.
+        scope.launch {
+            combine(repo.month(YearMonth.now()), repo.trips) { a, b -> a to b }
+                .drop(1).debounce(500)
+                .collect { SaypurseWidget.refresh(this@KoriApp) }
+        }
 
         // When the internet comes back, turn Pending Utterances into Drafts.
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(

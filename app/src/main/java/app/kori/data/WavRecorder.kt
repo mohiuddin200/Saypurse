@@ -20,6 +20,19 @@ class WavRecorder {
     /** How loud the last moment was, 0..1, for the listening animation. */
     @Volatile var level: Float = 0f
         private set
+
+    /**
+     * Seconds of the recording that sounded like a voice: loud enough and clearly above the room's own
+     * background noise. Near zero means nobody spoke, and the clip must not be sent: speech-to-text
+     * models invent words (and amounts) from silence.
+     */
+    @Volatile var voicedSeconds: Double = 0.0
+        private set
+    private var floorDb = QUIET_ROOM_DB
+    private var smoothDb = -90.0
+
+    /** True when the last recording had enough speech in it to be worth sending. */
+    val heardVoice: Boolean get() = voicedSeconds >= MIN_VOICED_SECONDS
     private val pcm = ByteArrayOutputStream()
 
     @SuppressLint("MissingPermission") // caller checks RECORD_AUDIO first
@@ -32,6 +45,9 @@ class WavRecorder {
             AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minBuf * 4
         )
         pcm.reset()
+        voicedSeconds = 0.0
+        floorDb = QUIET_ROOM_DB
+        smoothDb = -90.0
         record = rec
         running = true
         rec.startRecording()
@@ -42,6 +58,7 @@ class WavRecorder {
                 if (n > 0) {
                     synchronized(pcm) { pcm.write(buf, 0, n) }
                     level = rms(buf, n)
+                    countVoice(n)
                 }
             }
         }
@@ -63,6 +80,19 @@ class WavRecorder {
         return data.size / (sampleRate * 2.0)
     }
 
+    private var lastDb = -90.0
+
+    /** Adds this chunk to [voicedSeconds] when it is speech rather than silence or steady background noise. */
+    private fun countVoice(n: Int) {
+        val db = lastDb
+        val secs = n / (sampleRate * 2.0)
+        smoothDb += (db - smoothDb) * 0.3
+        // The background noise: starts at a quiet room, drops to the quietest moment heard, and creeps up
+        // (2 dB a second) under a steady noise such as a fan, so that noise stops counting as a voice.
+        floorDb = if (smoothDb < floorDb) smoothDb else floorDb + 2.0 * secs
+        if (db > VOICE_DB && db > floorDb + 10) voicedSeconds += secs
+    }
+
     private fun rms(buf: ByteArray, n: Int): Float {
         var sum = 0.0
         var i = 0
@@ -72,8 +102,10 @@ class WavRecorder {
             i += 2
         }
         val r = kotlin.math.sqrt(sum / (n / 2).coerceAtLeast(1)) / 32768.0
-        // Speech sits around 0.02–0.2; stretch that to fill the bars.
-        return (r * 6).coerceIn(0.0, 1.0).toFloat()
+        // On a decibel scale, so quiet speech still moves things: about -55 dB (room) to -15 dB (loud voice).
+        val db = 20 * kotlin.math.log10(r.coerceAtLeast(1e-6))
+        lastDb = db
+        return ((db + 55) / 40).coerceIn(0.0, 1.0).toFloat()
     }
 
     private fun wavHeader(dataLen: Int): ByteArray =
@@ -83,4 +115,12 @@ class WavRecorder {
             putInt(sampleRate); putInt(sampleRate * 2); putShort(2); putShort(16)
             put("data".toByteArray()); putInt(dataLen)
         }.array()
+
+    companion object {
+        /** Louder than this (dBFS) can be a voice; a quiet room sits around -60 to -50. */
+        const val VOICE_DB = -45.0
+        const val QUIET_ROOM_DB = -60.0
+        /** Less speech than this and the clip is treated as silence. */
+        const val MIN_VOICED_SECONDS = 0.35
+    }
 }

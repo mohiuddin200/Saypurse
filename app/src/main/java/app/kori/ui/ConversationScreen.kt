@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -135,6 +136,8 @@ class ConversationState(
 class ConversationActions(
     val send: (String) -> Unit,
     val toggleMic: () -> Unit,
+    /** Stops recording and throws it away. */
+    val cancelMic: () -> Unit,
     val approve: (Long) -> Unit,
     val discard: (Long) -> Unit,
     val editDraft: (Long, List<DraftEntry>) -> Unit,
@@ -300,17 +303,33 @@ fun ConversationScreen(s: ConversationState, a: ConversationActions) {
                                 fontSize = 22.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
                             )
                         }
-                        VoiceOrb(
-                            mode = when {
-                                recording -> OrbMode.LISTENING
-                                s.busy -> OrbMode.THINKING
-                                else -> OrbMode.IDLE
-                            },
-                            level = s.micLevel,
-                            size = 60.dp + 72.dp * t,
-                            // A review bubble still waiting keeps counting down and sends itself; nothing is lost.
-                            onClick = a.toggleMic,
-                        )
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            VoiceOrb(
+                                mode = when {
+                                    recording -> OrbMode.LISTENING
+                                    s.busy -> OrbMode.THINKING
+                                    else -> OrbMode.IDLE
+                                },
+                                level = s.micLevel,
+                                size = 60.dp + 72.dp * t,
+                                // A review bubble still waiting keeps counting down and sends itself; nothing is lost.
+                                onClick = a.toggleMic,
+                            )
+                            // While recording, ✕ throws the recording away instead of sending it.
+                            if (recording) {
+                                Column(
+                                    Modifier.align(Alignment.CenterStart).padding(start = 28.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Box(
+                                        Modifier.size(48.dp).clip(CircleShape).background(c.neutralSoft)
+                                            .clickable(role = Role.Button, onClickLabel = "Cancel", onClick = a.cancelMic),
+                                        contentAlignment = Alignment.Center,
+                                    ) { Icon(Icons.Default.Close, "Cancel", tint = c.text, modifier = Modifier.size(22.dp)) }
+                                    Text("Cancel", color = c.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                                }
+                            }
+                        }
                         if (textAlpha > 0f) {
                             val hint = when {
                                 recording -> "Tap again when you're done · ${s.recordingSeconds}s"

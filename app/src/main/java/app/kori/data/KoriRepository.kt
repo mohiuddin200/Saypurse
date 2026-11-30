@@ -157,6 +157,18 @@ class KoriRepository(private val db: KoriDb, val settings: Settings) {
         return owner to reply
     }
 
+    /**
+     * Quick Capture: the Owner cancelled while it was still working. Whatever came of it is thrown away:
+     * the Utterance leaves the Conversation and an open Draft it produced is marked Discarded.
+     */
+    suspend fun cancelExchange(ownerId: Long) = withContext(Dispatchers.IO) {
+        val owner = dao.message(ownerId) ?: return@withContext
+        owner.audioPath?.let { File(it).delete() }
+        dao.update(owner.copy(state = "discarded", audioPath = null))
+        dao.lastMessages(10).filter { !it.fromOwner && it.id > ownerId && it.state == "open" }
+            .forEach { dao.update(it.copy(state = "discarded")) }
+    }
+
     /** Works through every Pending Utterance in order; stops at the first network failure. */
     suspend fun processPending() = withContext(Dispatchers.IO) {
         lock.withLock {
@@ -668,6 +680,9 @@ class KoriRepository(private val db: KoriDb, val settings: Settings) {
     }
 
     suspend fun deleteSaved(id: Long) = dao.deleteEntries(listOf(id))
+
+    /** The newest saved Entry, for the home-screen widget. */
+    suspend fun lastEntry(): EntryWithPerson? = dao.recentEntries(1).firstOrNull()
 
     private fun agent() = Agent(
         if (settings.freeMode) ModelConfig(settings.geminiKey, GEMINI_OPENAI_URL, GEMINI_MODEL)

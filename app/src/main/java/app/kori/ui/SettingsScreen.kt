@@ -1,5 +1,9 @@
 package app.kori.ui
 
+import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import app.kori.capture.SaypurseWidget
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -67,6 +71,8 @@ fun SettingsScreen(
     var model by remember { mutableStateOf(settings.model) }
     var baseUrl by remember { mutableStateOf(settings.baseUrl) }
     var lock by remember { mutableStateOf(settings.appLock) }
+    var widgetTotals by remember { mutableStateOf(settings.widgetTotals) }
+    val context = LocalContext.current
     var confirmDeleteAll by remember { mutableStateOf(false) }
 
     fun save() {
@@ -77,6 +83,8 @@ fun SettingsScreen(
         settings.model = model.ifBlank { "deepseek-chat" }
         settings.baseUrl = baseUrl.ifBlank { "https://api.deepseek.com" }
         settings.appLock = lock
+        settings.widgetTotals = widgetTotals
+        (context.applicationContext as app.kori.KoriApp).scope.launch { SaypurseWidget.refresh(context) }
     }
 
     KoriScreen {
@@ -87,29 +95,17 @@ fun SettingsScreen(
         ) {
             KoriField(name, { name = it }, label = "Your name")
 
-            KoriCard(Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Tile(Tone.ACCENT, size = 40.dp, icon = Icons.Outlined.Lock)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Lock Saypurse", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Fingerprint or PIN to open Saypurse. The widget and tile still work without it, but can only add.",
-                            color = c.muted, fontSize = 13.sp, lineHeight = 18.sp,
-                        )
-                    }
-                    Switch(
-                        checked = lock, onCheckedChange = { lock = it },
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = c.accent, checkedThumbColor = c.onAccent,
-                            uncheckedTrackColor = c.surfaceHigh, uncheckedBorderColor = c.border, uncheckedThumbColor = c.muted,
-                        ),
-                    )
-                }
-            }
+            ToggleCard(
+                Icons.Outlined.Lock, "Lock Saypurse",
+                "Fingerprint or PIN to open Saypurse. The widget and tile still work without it, but can only add.",
+                lock, { lock = it },
+            )
+            ToggleCard(
+                Icons.Outlined.Widgets, "Show this month on the widget",
+                "The large home-screen widget shows what you spent this month and your last Entry. " +
+                    "Anyone who sees your home or lock screen sees it too.",
+                widgetTotals, { widgetTotals = it },
+            )
 
             Section("AI keys") {
                 Text(
@@ -235,6 +231,31 @@ private fun LabelEditor(title: String, items: List<String>, add: (String) -> Uni
             KoriField(adding, { adding = it }, Modifier.weight(1f), placeholder = "Add new…")
             Spacer(Modifier.size(8.dp))
             SecondaryButton("Add", { add(adding); adding = "" }, enabled = adding.isNotBlank(), height = 52.dp)
+        }
+    }
+}
+
+@Composable
+private fun ToggleCard(icon: ImageVector, title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val c = Kori.colors
+    KoriCard(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Tile(Tone.ACCENT, size = 40.dp, icon = icon)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(body, color = c.muted, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+            Switch(
+                checked = checked, onCheckedChange = onChange,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = c.accent, checkedThumbColor = c.onAccent,
+                    uncheckedTrackColor = c.surfaceHigh, uncheckedBorderColor = c.border, uncheckedThumbColor = c.muted,
+                ),
+            )
         }
     }
 }

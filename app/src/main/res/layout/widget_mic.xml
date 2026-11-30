@@ -1,26 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The widget picker's preview and the placeholder shown while the widget loads: the 4x1 bar. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:gravity="center"
-    android:orientation="vertical">
+    android:background="@drawable/widget_pill"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp">
 
     <ImageView
-        android:layout_width="56dp"
-        android:layout_height="56dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="@drawable/widget_bg"
+        android:importantForAccessibility="no"
+        android:padding="4dp"
+        android:src="@drawable/ic_logo_mark" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:text="Tell Saypurse"
+            android:textColor="@color/widget_text"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:text="What did you spend?"
+            android:textColor="@color/widget_muted"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <ImageView
+        android:layout_width="44dp"
+        android:layout_height="44dp"
         android:background="@drawable/widget_bg"
         android:contentDescription="Tell Saypurse"
-        android:padding="14dp"
+        android:padding="11dp"
         android:src="@drawable/ic_mic" />
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:shadowColor="#99000000"
-        android:shadowRadius="3"
-        android:text="Saypurse"
-        android:textColor="#FFFFFF"
-        android:textSize="12sp" />
 </LinearLayout>

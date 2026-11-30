@@ -46,6 +46,14 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("app_lock", true)
         set(v) = prefs.edit().putBoolean("app_lock", v).apply()
 
+    /**
+     * Show this month's spending on the big home-screen widget. Off by default while Saypurse is locked,
+     * since the widget sits outside the lock (home screen and lock screen).
+     */
+    var widgetTotals: Boolean
+        get() = prefs.getBoolean("widget_totals", !appLock)
+        set(v) = prefs.edit().putBoolean("widget_totals", v).apply()
+
     /** The Trip new spending goes to; 0 when the Owner is just keeping their own. */
     var activeTripId: Long
         get() = prefs.getLong("active_trip_id", 0)

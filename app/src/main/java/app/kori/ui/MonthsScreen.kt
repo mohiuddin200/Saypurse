@@ -65,7 +65,7 @@ import java.util.Locale
 private enum class Show(val label: String) { ALL("All"), SPENT("Spent"), INCOME("Income"), PEOPLE("People") }
 
 /** The Owner's share so far of an open Trip, in one month. */
-private fun shareIn(v: TripView, month: YearMonth): Long =
+internal fun shareIn(v: TripView, month: YearMonth): Long =
     v.expenses.filter { !it.payment && YearMonth.from(LocalDate.parse(it.date)) == month }.sumOf { it.shares()[ME] ?: 0 }
 
 /**
