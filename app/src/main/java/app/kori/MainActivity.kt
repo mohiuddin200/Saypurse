@@ -3,24 +3,17 @@ package app.kori
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import app.kori.core.Kind
@@ -33,19 +26,22 @@ import app.kori.ui.PeopleScreen
 import app.kori.ui.PersonScreen
 import app.kori.ui.SettingsScreen
 import app.kori.ui.Statement
+import app.kori.ui.KoriTheme
+import app.kori.ui.LockedScreen
 import app.kori.ui.SetupScreen
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val app get() = application as KoriApp
     private val repo get() = app.repo
 
     private enum class Screen { SETUP, CONVERSATION, SETTINGS, PEOPLE, PERSON }
 
     private var screen by mutableStateOf(Screen.CONVERSATION)
+    private var locked by mutableStateOf(false)
     private var personId by mutableStateOf<Long?>(null)
     /** Where Back goes from a Person page. */
     private var personFrom by mutableStateOf(Screen.CONVERSATION)
@@ -65,6 +61,18 @@ class MainActivity : ComponentActivity() {
         setContent { KoriTheme { Root() } }
     }
 
+    override fun onStart() {
+        super.onStart()
+        val s = repo.settings
+        val stale = System.currentTimeMillis() - app.lastSeenUnlocked > AppLock.GRACE_MS
+        if (s.isSetUp && s.appLock && stale && AppLock.available(this)) {
+            locked = true
+            AppLock.prompt(this) { locked = false; app.lastSeenUnlocked = System.currentTimeMillis() }
+        }
+        // Keep the khata out of the Recents screen thumbnail.
+        if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!s.appLock)
+    }
+
     override fun onResume() {
         super.onResume()
         if (repo.settings.isSetUp) app.scope.launch { repo.processPending() }
@@ -72,6 +80,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (!locked) app.lastSeenUnlocked = System.currentTimeMillis()
         if (recordingSeconds != null) stopRecording()
     }
 
@@ -85,6 +94,10 @@ class MainActivity : ComponentActivity() {
         val knownNames by repo.knownNames.collectAsState(initial = emptySet())
         val people by repo.people.collectAsState(initial = emptyList())
 
+        if (locked) {
+            LockedScreen { AppLock.prompt(this) { locked = false; app.lastSeenUnlocked = System.currentTimeMillis() } }
+            return
+        }
         when (screen) {
             Screen.SETUP -> SetupScreen(repo.settings) { screen = Screen.CONVERSATION }
             Screen.SETTINGS -> {
@@ -237,16 +250,4 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val MAX_SECONDS = 60
     }
-}
-
-@Composable
-private fun KoriTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val ctx = LocalContext.current
-    val scheme = when {
-        android.os.Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        dark -> darkColorScheme()
-        else -> lightColorScheme()
-    }
-    MaterialTheme(colorScheme = scheme, content = content)
 }

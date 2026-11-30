@@ -79,15 +79,26 @@ class KoriRepository(private val db: KoriDb, val settings: Settings) {
         }
     }
 
-    suspend fun sendText(text: String) {
-        if (text.isBlank()) return
-        dao.insert(MessageRow(fromOwner = true, text = text.trim(), type = "text", state = "pending"))
+    /** Returns the Owner message's id; by the time this returns it has been handled, unless offline. */
+    suspend fun sendText(text: String): Long? {
+        if (text.isBlank()) return null
+        val id = dao.insert(MessageRow(fromOwner = true, text = text.trim(), type = "text", state = "pending"))
         processPending()
+        return id
     }
 
-    suspend fun sendVoice(wav: File) {
-        dao.insert(MessageRow(fromOwner = true, text = "", type = "voice", state = "pending", audioPath = wav.path))
+    /** Returns the Owner message's id; by the time this returns it has been handled, unless offline. */
+    suspend fun sendVoice(wav: File): Long {
+        val id = dao.insert(MessageRow(fromOwner = true, text = "", type = "voice", state = "pending", audioPath = wav.path))
         processPending()
+        return id
+    }
+
+    /** For Quick Capture: what the Owner's message became, and Kori's reply to it (null while still Pending). */
+    suspend fun exchange(ownerId: Long): Pair<MessageRow, MessageRow?>? {
+        val owner = dao.message(ownerId) ?: return null
+        val reply = dao.lastMessages(10).filter { !it.fromOwner && it.id > ownerId }.minByOrNull { it.id }
+        return owner to reply
     }
 
     /** Works through every Pending Utterance in order; stops at the first network failure. */

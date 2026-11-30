@@ -22,6 +22,7 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -52,6 +53,7 @@ fun SettingsScreen(
     var groq by remember { mutableStateOf(settings.groqKey) }
     var model by remember { mutableStateOf(settings.model) }
     var baseUrl by remember { mutableStateOf(settings.baseUrl) }
+    var lock by remember { mutableStateOf(settings.appLock) }
 
     fun save() {
         settings.ownerName = name
@@ -60,6 +62,7 @@ fun SettingsScreen(
         settings.groqKey = groq
         settings.model = model.ifBlank { "deepseek-chat" }
         settings.baseUrl = baseUrl.ifBlank { "https://api.deepseek.com" }
+        settings.appLock = lock
     }
 
     Scaffold(
@@ -75,6 +78,16 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             OutlinedTextField(name, { name = it }, label = { Text("Your name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Lock Kori", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Fingerprint or PIN to open Kori. The widget and tile still work without it, but can only add.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Switch(checked = lock, onCheckedChange = { lock = it })
+            }
             KeyField("DeepSeek API key", deepseek, "Understands what you say") { deepseek = it }
             KeyField("Gemini API key", gemini, "Hears your voice (first choice)") { gemini = it }
             KeyField("Groq API key", groq, "Hears your voice if Gemini is busy") { groq = it }

@@ -41,6 +41,11 @@ class Settings(context: Context) {
         get() = prefs.getString("model", null) ?: "deepseek-chat"
         set(v) = prefs.edit().putString("model", v.trim()).apply()
 
+    /** Ask for fingerprint/PIN when opening Kori. Quick Capture never needs it (it can only add). */
+    var appLock: Boolean
+        get() = prefs.getBoolean("app_lock", true)
+        set(v) = prefs.edit().putBoolean("app_lock", v).apply()
+
     val isSetUp: Boolean
         get() = ownerName.isNotBlank() && deepseekKey.isNotBlank() &&
             (geminiKey.isNotBlank() || groqKey.isNotBlank())

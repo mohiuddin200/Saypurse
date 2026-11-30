@@ -15,6 +15,9 @@ class KoriApp : Application() {
     lateinit var repo: KoriRepository
         private set
 
+    /** When Kori was last unlocked or last on screen; lives in memory, so a restarted app is locked. */
+    var lastSeenUnlocked: Long = 0
+
     override fun onCreate() {
         super.onCreate()
         repo = KoriRepository(KoriDb.open(this), Settings(this))
