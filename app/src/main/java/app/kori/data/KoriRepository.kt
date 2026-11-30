@@ -1,6 +1,11 @@
 package app.kori.data
 
 import app.kori.core.Action
+import app.kori.core.Answer
+import app.kori.core.Change
+import app.kori.core.SavedEntry
+import app.kori.core.answer
+import app.kori.core.isBangla
 import app.kori.core.Agent
 import app.kori.core.AgentContext
 import app.kori.core.AgentReply
@@ -121,7 +126,7 @@ class KoriRepository(private val db: KoriDb, val settings: Settings) {
             }
             val reply = agent().handle(owner.text, context(before = owner))
             dao.update(owner.copy(state = "done"))
-            saveReply(reply)
+            saveReply(reply, owner.text)
             return true
         } catch (e: IOException) {
             return false
@@ -136,12 +141,33 @@ class KoriRepository(private val db: KoriDb, val settings: Settings) {
         }
     }
 
-    private suspend fun saveReply(reply: AgentReply) {
+    private suspend fun saveReply(reply: AgentReply, utterance: String) {
+        if (reply.type == ReplyType.QUERY) {
+            // The Agent only chose which Entries; the numbers are added up here, from the database.
+            val q = reply.query!!
+            val a = answer(q, dao.entriesBetween(q.from, q.to).map { it.toSaved() }, bangla = isBangla(utterance))
+            dao.insert(
+                MessageRow(
+                    fromOwner = false, text = a.sentence, type = "answer",
+                    draftJson = draftJson.encodeToString(Answer.serializer(), a),
+                ),
+            )
+            return
+        }
+        if (reply.type == ReplyType.CORRECTION) {
+            dao.insert(
+                MessageRow(
+                    fromOwner = false, text = reply.message, type = "correction", state = "open",
+                    draftJson = draftJson.encodeToString(ListSerializer(Change.serializer()), reply.changes),
+                ),
+            )
+            return
+        }
         val type = when (reply.type) {
             ReplyType.DRAFT -> "draft"
             ReplyType.FOLLOW_UP -> "follow_up"
-            ReplyType.REPLY -> "reply"
             ReplyType.ACTION -> "action"
+            else -> "reply"
         }
         val action = reply.action
         // A merge or rename waits for the Owner to confirm; showing a khata needs no confirmation.
@@ -178,12 +204,43 @@ class KoriRepository(private val db: KoriDb, val settings: Settings) {
                 .filterKeys { it.isNotEmpty() },
             recentTurns = recent.filter { it.text.isNotBlank() }.takeLast(10).map { Turn(it.fromOwner, it.text) },
             openDraft = open?.draftJson?.let { draftJson.decodeFromString(draftSerializer, it) },
+            savedEntries = dao.recentEntries(40).map { it.toSaved() },
         )
     }
 
     fun draftOf(m: MessageRow): List<DraftEntry> =
         if (m.type != "draft") emptyList()
         else m.draftJson?.let { draftJson.decodeFromString(draftSerializer, it) } ?: emptyList()
+
+    fun answerOf(m: MessageRow): Answer? =
+        if (m.type != "answer") null else m.draftJson?.let { draftJson.decodeFromString(Answer.serializer(), it) }
+
+    fun changesOf(m: MessageRow): List<Change> =
+        if (m.type != "correction") emptyList()
+        else m.draftJson?.let { draftJson.decodeFromString(ListSerializer(Change.serializer()), it) } ?: emptyList()
+
+    /** The saved Entries a Correction points at, as they are now. */
+    suspend fun entriesFor(changes: List<Change>): Map<Long, SavedEntry> =
+        dao.entriesByIds(changes.map { it.id }).associate { it.entry.id to it.toSaved() }
+
+    suspend fun approveCorrection(messageId: Long) {
+        val m = dao.message(messageId) ?: return
+        if (m.state != "open") return
+        val changes = changesOf(m)
+        val now = dao.entriesByIds(changes.map { it.id }).associateBy { it.entry.id }
+        val updates = changes.mapNotNull { c ->
+            val old = now[c.id]?.entry ?: return@mapNotNull null // already gone
+            val a = c.after ?: return@mapNotNull null
+            old.copy(
+                kind = a.kind.dbName, amount = a.amount, date = a.date, label = a.label,
+                direction = a.direction?.name?.lowercase(), note = a.note, personId = null,
+            ) to a.person
+        }
+        val labels = changes.mapNotNull { it.after }.filter { it.kind != Kind.PERSON && it.newLabel && it.label != null }
+            .map { LabelRow(it.kind.dbName, it.label!!, position = 100) }
+        val deletes = changes.filter { it.after == null && it.id in now }.map { it.id }
+        dao.applyCorrection(m, labels, updates, deletes)
+    }
 
     fun actionOf(m: MessageRow): Action? =
         if (m.type != "action") null else m.draftJson?.let { draftJson.decodeFromString(Action.serializer(), it) }
@@ -325,4 +382,26 @@ fun ledgerOf(entries: List<EntryRow>): Ledger = Ledger.of(
         }
         PersonTxn(e.id, e.amount, d, e.date, order = e.createdAt * 1000 + e.id % 1000, note = e.note)
     },
+)
+
+fun EntryWithPerson.toSaved(): SavedEntry = SavedEntry(
+    entry.id,
+    DraftEntry(
+        kind = when (entry.kind) {
+            "income" -> Kind.INCOME
+            "person" -> Kind.PERSON
+            else -> Kind.EXPENSE
+        },
+        amount = entry.amount,
+        date = entry.date,
+        label = entry.label,
+        person = personName,
+        direction = when (entry.direction) {
+            "gave" -> Direction.GAVE
+            "received" -> Direction.RECEIVED
+            "forgave" -> Direction.FORGAVE
+            else -> null
+        },
+        note = entry.note,
+    ),
 )

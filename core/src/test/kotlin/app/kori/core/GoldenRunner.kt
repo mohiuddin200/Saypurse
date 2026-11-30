@@ -30,17 +30,41 @@ data class ExpectedEntry(
 @Serializable
 data class GoldenTurn(val owner: Boolean, val text: String)
 
+/** An expected part of a Correction: the saved Entry [id] is deleted, or gets these values. */
+@Serializable
+data class ExpectedChange(
+    val id: Long,
+    val delete: Boolean = false,
+    val amount: Long? = null,
+    val date: String? = null,
+    val label: String? = null,
+)
+
 @Serializable
 data class GoldenCase(
     val id: Int,
     val say: String,
-    val type: ReplyType,
+    /** One type, or several allowed ones separated by "|". */
+    val type: String,
     val entries: List<ExpectedEntry> = emptyList(),
     val turns: List<GoldenTurn> = emptyList(),
     val open: List<DraftEntry>? = null,
     val replaces: Boolean = false,
     val action: Action? = null,
     val aliases: Map<String, List<String>> = emptyMap(),
+    val query: Query? = null,
+    val changes: List<ExpectedChange> = emptyList(),
+)
+
+/** What every case has already saved, newest first. Today is Monday 30 Nov; this week began Saturday 28 Nov. */
+val GOLDEN_SAVED = listOf(
+    SavedEntry(101, DraftEntry(Kind.EXPENSE, 250, "2026-11-30", "Food", note = "lunch")),
+    SavedEntry(100, DraftEntry(Kind.EXPENSE, 40, "2026-11-29", "Transport", note = "rickshaw to university")),
+    SavedEntry(99, DraftEntry(Kind.PERSON, 300, "2026-11-29", person = "Rafi", direction = Direction.RECEIVED, note = "Rafi paid back")),
+    SavedEntry(98, DraftEntry(Kind.PERSON, 500, "2026-11-28", person = "Rafi", direction = Direction.GAVE, note = "gave Rafi")),
+    SavedEntry(97, DraftEntry(Kind.EXPENSE, 1200, "2026-11-25", "Food", note = "dinner")),
+    SavedEntry(96, DraftEntry(Kind.INCOME, 5000, "2026-11-10", "Tuition", note = "tuition fee")),
+    SavedEntry(95, DraftEntry(Kind.EXPENSE, 8000, "2026-11-01", "Rent", note = "house rent")),
 )
 
 val GOLDEN_TODAY: LocalDate = LocalDate.of(2026, 11, 30) // a Monday
@@ -55,7 +79,38 @@ fun loadGolden(): List<GoldenCase> {
 /** Returns the problems with [got], or an empty list when it matches [case]. */
 fun check(case: GoldenCase, got: AgentReply): List<String> {
     val problems = mutableListOf<String>()
-    if (got.type != case.type) problems += "type ${got.type} (wanted ${case.type})"
+    val allowed = case.type.split("|").map { t -> ReplyType.entries.first { it.name.equals(t, true) } }
+    if (got.type !in allowed) problems += "type ${got.type} (wanted ${case.type})"
+    case.query?.let { want ->
+        val q = got.query
+        if (q == null) problems += "no query (wanted $want)"
+        else {
+            if (q.from != want.from || q.to != want.to) problems += "dates ${q.from}..${q.to} (wanted ${want.from}..${want.to})"
+            if (want.kinds.toSet() != q.kinds.toSet() && !(want.kinds.isEmpty() && q.kinds.size == Kind.entries.size)) {
+                problems += "kinds ${q.kinds} (wanted ${want.kinds})"
+            }
+            if (want.labels.map { it.lowercase() }.toSet() != q.labels.map { it.lowercase() }.toSet()) problems += "labels ${q.labels} (wanted ${want.labels})"
+            if (!want.person.equals(q.person, true)) problems += "person ${q.person} (wanted ${want.person})"
+        }
+    }
+    if (case.changes.isNotEmpty()) {
+        val got2 = got.changes.associateBy { it.id }
+        for (w in case.changes) {
+            val c = got2[w.id]
+            when {
+                c == null -> problems += "no change for #${w.id}"
+                w.delete && c.after != null -> problems += "#${w.id} changed instead of deleted"
+                !w.delete && c.after == null -> problems += "#${w.id} deleted instead of changed"
+                !w.delete -> {
+                    val a = c.after!!
+                    if (w.amount != null && a.amount != w.amount) problems += "#${w.id} amount ${a.amount} (wanted ${w.amount})"
+                    if (w.date != null && a.date != w.date) problems += "#${w.id} date ${a.date} (wanted ${w.date})"
+                    if (w.label != null && !a.label.equals(w.label, true)) problems += "#${w.id} label ${a.label} (wanted ${w.label})"
+                }
+            }
+        }
+        (got2.keys - case.changes.map { it.id }.toSet()).forEach { problems += "extra change #$it" }
+    }
     if (case.replaces && !got.replacesOpenDraft) problems += "did not replace the open Draft"
     case.action?.let { want ->
         val a = got.action
@@ -63,7 +118,7 @@ fun check(case: GoldenCase, got: AgentReply): List<String> {
             (want.into != null && !a.into.equals(want.into, true))
         ) problems += "action $a (wanted $want)"
     }
-    if (case.type != ReplyType.DRAFT) return problems
+    if (ReplyType.DRAFT !in allowed) return problems
 
     val remaining = got.entries.toMutableList()
     for (want in case.entries) {
@@ -102,6 +157,7 @@ fun main(args: Array<String>) {
                         today = GOLDEN_TODAY, ownerName = "Mohiuddin",
                         categories = STARTER_CATEGORIES, sources = STARTER_SOURCES, people = GOLDEN_PEOPLE,
                         aliases = case.aliases,
+                        savedEntries = GOLDEN_SAVED,
                         recentTurns = case.turns.map { Turn(it.owner, it.text) }, openDraft = case.open,
                     )
                     val got = runCatching { agent.handle(case.say, ctx) }
@@ -119,7 +175,7 @@ fun main(args: Array<String>) {
         } else {
             println("✗ %2d  %s".format(case.id, case.say))
             got.getOrNull()?.let { r ->
-                println("      got ${r.type}: ${r.message} ${r.action ?: ""}")
+                println("      got ${r.type}: ${r.message} ${r.action ?: ""}${r.query ?: ""}${r.changes.ifEmpty { "" }}")
                 r.entries.forEach { println("        ${it.kind} ${it.amount} ${it.label ?: ""}${it.person ?: ""} ${it.direction ?: ""} ${it.date}") }
             }
             problems.forEach { println("      - $it") }

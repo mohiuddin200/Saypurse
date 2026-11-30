@@ -59,6 +59,10 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import app.kori.core.Action
+import app.kori.core.Answer
+import app.kori.core.Change
+import app.kori.core.SavedEntry
+import androidx.compose.runtime.produceState
 import app.kori.core.DraftEntry
 import app.kori.core.Kind
 import app.kori.core.similarPeople
@@ -74,6 +78,10 @@ class ConversationState(
     val sources: List<String>,
     val draftOf: (MessageRow) -> List<DraftEntry>,
     val actionOf: (MessageRow) -> Action?,
+    val answerOf: (MessageRow) -> Answer?,
+    val changesOf: (MessageRow) -> List<Change>,
+    /** The saved Entries a Correction points at, as they are now. */
+    val loadTargets: suspend (List<Change>) -> Map<Long, SavedEntry>,
     /** Saved Person names and Aliases, lowercased. */
     val knownNames: Set<String>,
     val peopleNames: List<String>,
@@ -89,6 +97,7 @@ class ConversationActions(
     /** [existing] null means the Owner said it's a new Person. */
     val resolveName: (messageId: Long, heard: String, existing: String?) -> Unit,
     val confirmAction: (Long) -> Unit,
+    val approveCorrection: (Long) -> Unit,
     val openPerson: (String) -> Unit,
     val openPeople: () -> Unit,
 )
@@ -136,6 +145,8 @@ fun ConversationScreen(s: ConversationState, a: ConversationActions) {
                         m.fromOwner -> OwnerBubble(m)
                         m.type == "draft" -> DraftCard(m, s.draftOf(m), s, a, onEdit = { i -> editing = m to i })
                         m.type == "action" -> ActionCard(m, s.actionOf(m), a)
+                        m.type == "answer" -> s.answerOf(m)?.let { AnswerCard(it) } ?: AgentBubble(m)
+                        m.type == "correction" -> CorrectionCard(m, s.changesOf(m), s.loadTargets, a)
                         else -> AgentBubble(m)
                     }
                 }
@@ -170,6 +181,10 @@ private fun EmptyHint() {
         Text("“রিকশা ভাড়া ৪০ টাকা”", style = MaterialTheme.typography.bodyLarge)
         Text("“Rafi ke 500 taka dilam”", style = MaterialTheme.typography.bodyLarge)
         Text("“Dinner 600 with Rafi, split half”", style = MaterialTheme.typography.bodyLarge)
+        Spacer(Modifier.size(12.dp))
+        Text("Ask me later:", style = MaterialTheme.typography.labelLarge)
+        Text("“এই সপ্তাহে কত খরচ হইছে?”", style = MaterialTheme.typography.bodyLarge)
+        Text("“show Rafi's khata”", style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -271,6 +286,104 @@ private fun WhoIs(name: String, people: List<String>, choose: (String?) -> Unit)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             similarPeople(name, people).forEach { p -> AssistChip(onClick = { choose(p) }, label = { Text("Same as $p") }) }
             AssistChip(onClick = { choose(null) }, label = { Text("New person") })
+        }
+    }
+}
+
+/** The answer to a Question: one sentence, the breakdown, and the Entries behind it on tap. */
+@Composable
+private fun AnswerCard(answer: Answer) {
+    var showAll by remember { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Text(answer.sentence, style = MaterialTheme.typography.titleMedium)
+            if (answer.breakdown.size > 1) {
+                Spacer(Modifier.size(8.dp))
+                answer.breakdown.forEach { p ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        Text(p.label, Modifier.weight(1f))
+                        Text(taka(p.amount))
+                    }
+                }
+            }
+            val others = buildList {
+                if (answer.spent > 0 && answer.earned > 0) add("Income" to answer.earned)
+                if (answer.gave > 0) add("You gave people" to answer.gave)
+                if (answer.received > 0) add("People gave you" to answer.received)
+                if (answer.forgave > 0) add("Forgiven" to answer.forgave)
+            }
+            if (others.isNotEmpty() && (answer.spent > 0 || answer.earned > 0)) {
+                HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                others.forEach { (t, v) ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        Text(t, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                        Text(taka(v), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            if (answer.entries.isNotEmpty()) {
+                TextButton(onClick = { showAll = !showAll }) {
+                    Text(if (showAll) "Hide entries" else "Show ${answer.entries.size} entries")
+                }
+                if (showAll) {
+                    answer.entries.forEachIndexed { i, se ->
+                        if (i > 0) HorizontalDivider(Modifier.padding(vertical = 2.dp))
+                        EntryLine(se.entry, crossed = false, modifier = Modifier)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A Correction to saved Entries: what each one is now, what it becomes, then Save or Discard. */
+@Composable
+private fun CorrectionCard(
+    m: MessageRow,
+    changes: List<Change>,
+    loadTargets: suspend (List<Change>) -> Map<Long, SavedEntry>,
+    a: ConversationActions,
+) {
+    val targets by produceState<Map<Long, SavedEntry>?>(null, m.id, m.state) { value = loadTargets(changes) }
+    val open = m.state == "open"
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (open) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            if (m.text.isNotBlank()) Text(m.text, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.size(6.dp))
+            changes.forEachIndexed { i, c ->
+                if (i > 0) HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                val before = targets?.get(c.id)?.entry
+                when {
+                    targets != null && before == null && open ->
+                        Text("That entry no longer exists.", style = MaterialTheme.typography.bodySmall)
+                    c.after == null -> {
+                        Text("Delete", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
+                        before?.let { EntryLine(it, crossed = true, modifier = Modifier) }
+                    }
+                    else -> {
+                        before?.let {
+                            Text("Was", style = MaterialTheme.typography.labelSmall)
+                            EntryLine(it, crossed = true, modifier = Modifier)
+                        }
+                        Text("Becomes", style = MaterialTheme.typography.labelSmall)
+                        EntryLine(c.after!!, crossed = false, modifier = Modifier)
+                    }
+                }
+            }
+            Spacer(Modifier.size(6.dp))
+            when (m.state) {
+                "open" -> Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = { a.discard(m.id) }) { Text("Discard") }
+                    FilledIconButton(onClick = { a.approveCorrection(m.id) }) { Icon(Icons.Default.Check, "Save") }
+                }
+                "approved" -> Text("Corrected ✓", style = MaterialTheme.typography.labelMedium)
+                else -> Text("Discarded", style = MaterialTheme.typography.labelMedium)
+            }
         }
     }
 }

@@ -63,7 +63,38 @@ enum class ReplyType {
 
     /** Asks to do something other than record Entries: see [Action]. */
     @SerialName("action") ACTION,
+
+    /** A Question: the app looks up the Entries in [Query] and answers from them. */
+    @SerialName("query") QUERY,
+
+    /** A Correction: changes or removes saved Entries, see [Change]. Approved like a Draft. */
+    @SerialName("correction") CORRECTION,
 }
+
+/** Which saved Entries a Question is about. Empty lists mean "any". Dates are ISO and inclusive. */
+@Serializable
+data class Query(
+    val from: String = "",
+    val to: String = "",
+    /**
+     * A named period the app turns into dates, so the model never does date arithmetic:
+     * today, yesterday, this_week, last_week, this_month, last_month, this_year, month:YYYY-MM.
+     */
+    val period: String? = null,
+    val kinds: List<Kind> = emptyList(),
+    val labels: List<String> = emptyList(),
+    val person: String? = null,
+    /** Words to look for in notes, e.g. "rickshaw". */
+    val search: String? = null,
+)
+
+/** One part of a Correction: the saved Entry [id] becomes [after], or is removed when [after] is null. */
+@Serializable
+data class Change(val id: Long, val after: DraftEntry? = null)
+
+/** A saved Entry, as the Agent sees it when the Owner asks to correct something. */
+@Serializable
+data class SavedEntry(val id: Long, val entry: DraftEntry)
 
 /** Something the Owner asked for that isn't an Entry. */
 @Serializable
@@ -85,6 +116,8 @@ data class AgentReply(
     /** True when this Draft replaces the Draft that was still open (a spoken fix). */
     @SerialName("replaces_open_draft") val replacesOpenDraft: Boolean = false,
     val action: Action? = null,
+    val query: Query? = null,
+    val changes: List<Change> = emptyList(),
 )
 
 /** One earlier turn of the Conversation, given to the Agent as context. */
@@ -102,6 +135,8 @@ data class AgentContext(
     val recentTurns: List<Turn> = emptyList(),
     /** The Draft still waiting for approval, if any. */
     val openDraft: List<DraftEntry>? = null,
+    /** The most recently saved Entries, newest first, so Corrections can point at them. */
+    val savedEntries: List<SavedEntry> = emptyList(),
 )
 
 val STARTER_CATEGORIES = listOf(

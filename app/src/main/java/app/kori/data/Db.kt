@@ -3,6 +3,7 @@ package app.kori.data
 import android.content.Context
 import androidx.room.AutoMigration
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.Index
@@ -73,8 +74,46 @@ data class MessageRow(
     val createdAt: Long = System.currentTimeMillis(),
 )
 
+/** A saved Entry with its Person's name, for answers and Corrections. */
+data class EntryWithPerson(@Embedded val entry: EntryRow, val personName: String?)
+
 @Dao
 interface KoriDao {
+    @Query(
+        "SELECT e.*, p.name AS personName FROM entries e LEFT JOIN people p ON p.id = e.personId " +
+            "WHERE e.date BETWEEN :from AND :to",
+    )
+    suspend fun entriesBetween(from: String, to: String): List<EntryWithPerson>
+
+    @Query(
+        "SELECT e.*, p.name AS personName FROM entries e LEFT JOIN people p ON p.id = e.personId " +
+            "ORDER BY e.createdAt DESC, e.id DESC LIMIT :n",
+    )
+    suspend fun recentEntries(n: Int): List<EntryWithPerson>
+
+    @Query(
+        "SELECT e.*, p.name AS personName FROM entries e LEFT JOIN people p ON p.id = e.personId " +
+            "WHERE e.id IN (:ids)",
+    )
+    suspend fun entriesByIds(ids: List<Long>): List<EntryWithPerson>
+
+    @Update suspend fun updateEntry(e: EntryRow)
+
+    @Query("DELETE FROM entries WHERE id IN (:ids)")
+    suspend fun deleteEntries(ids: List<Long>)
+
+    /** Applies an approved Correction in one go. [updates] pairs each changed row with its Person's name. */
+    @Transaction
+    suspend fun applyCorrection(message: MessageRow, labels: List<LabelRow>, updates: List<Pair<EntryRow, String?>>, deletes: List<Long>) {
+        insertLabels(labels)
+        updates.forEach { (row, personName) ->
+            val pid = personName?.let { findPerson(it)?.id ?: insertPerson(PersonRow(name = it.trim())) }
+            updateEntry(row.copy(personId = pid))
+        }
+        if (deletes.isNotEmpty()) deleteEntries(deletes)
+        update(message.copy(state = "approved"))
+    }
+
     @Query("SELECT * FROM messages ORDER BY createdAt, id")
     fun messages(): Flow<List<MessageRow>>
 

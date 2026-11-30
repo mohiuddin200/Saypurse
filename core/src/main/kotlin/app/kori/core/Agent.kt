@@ -26,7 +26,8 @@ data class ModelConfig(
 /** The API answered but refused (bad key, no balance, …). Not worth retrying. */
 class ApiException(val code: Int, message: String) : Exception(message)
 
-internal val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
+// coerceInputValues: the model often sends null for fields it isn't using; treat that as "not set".
+internal val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true; coerceInputValues = true }
 
 internal val http: OkHttpClient = OkHttpClient.Builder()
     .connectTimeout(15, TimeUnit.SECONDS)
@@ -100,6 +101,8 @@ fun resolveNames(reply: AgentReply, ctx: AgentContext): AgentReply {
     fun canon(n: String?) = n?.let { lookup[it.lowercase().trim()] ?: it }
     return reply.copy(
         entries = reply.entries.map { it.copy(person = canon(it.person)) },
+        query = reply.query?.let { it.copy(person = canon(it.person)) },
+        changes = reply.changes.map { c -> c.copy(after = c.after?.let { it.copy(person = canon(it.person)) }) },
         action = reply.action?.let { a ->
             a.copy(person = canon(a.person)!!, into = if (a.op == "merge_people") canon(a.into) else a.into)
         },
@@ -120,46 +123,111 @@ fun parseReply(content: String, ctx: AgentContext): AgentReply {
     val parsed = runCatching { json.decodeFromString(AgentReply.serializer(), content) }
         .getOrElse { return AgentReply(ReplyType.REPLY, "Sorry, I didn't get that. Could you say it again?") }
     val reply = resolveNames(parsed, ctx)
-    if (reply.type == ReplyType.ACTION) {
-        val a = reply.action
-        val ok = a != null && a.person.isNotBlank() && when (a.op) {
-            "show_person" -> true
-            "merge_people", "rename_person" -> !a.into.isNullOrBlank()
-            else -> false
-        }
-        return if (ok) reply.copy(entries = emptyList())
-        else AgentReply(ReplyType.REPLY, reply.message.ifBlank { "Sorry, I couldn't do that." })
-    }
-    if (reply.type != ReplyType.DRAFT) return reply.copy(entries = emptyList(), action = null)
-
-    val known = (ctx.categories + ctx.sources).associateBy { it.lowercase() }
-    val fixed = reply.entries.mapNotNull { e ->
-        if (e.amount <= 0) return@mapNotNull null
-        val date = runCatching { LocalDate.parse(e.date) }.getOrNull() ?: ctx.today
-        when (e.kind) {
-            Kind.EXPENSE, Kind.INCOME -> {
-                val label = e.label?.trim().takeUnless { it.isNullOrEmpty() } ?: "Other"
-                val match = known[label.lowercase()]
-                e.copy(
-                    date = date.toString(), label = match ?: label, newLabel = match == null,
-                    person = null, direction = null,
-                )
+    return when (reply.type) {
+        ReplyType.ACTION -> {
+            val a = reply.action
+            val ok = a != null && a.person.isNotBlank() && when (a.op) {
+                "show_person" -> true
+                "merge_people", "rename_person" -> !a.into.isNullOrBlank()
+                else -> false
             }
-            Kind.PERSON -> {
-                val person = e.person?.trim().takeUnless { it.isNullOrEmpty() } ?: return@mapNotNull null
-                e.copy(
-                    date = date.toString(), person = person,
-                    direction = e.direction ?: return@mapNotNull null,
-                    label = null, newLabel = false,
-                )
-            }
+            if (ok) only(reply, action = a)
+            else AgentReply(ReplyType.REPLY, reply.message.ifBlank { "Sorry, I couldn't do that." })
         }
+        ReplyType.QUERY -> fixQuery(reply.query, ctx)?.let { only(reply, query = it) }
+            ?: AgentReply(ReplyType.REPLY, reply.message.ifBlank { "Sorry, I couldn't work out what to look up." })
+        ReplyType.CORRECTION -> {
+            val saved = ctx.savedEntries.associateBy { it.id }
+            val changes = reply.changes.mapNotNull { c ->
+                if (c.id !in saved) return@mapNotNull null
+                if (c.after == null) c else fixEntry(c.after, ctx)?.let { c.copy(after = it) }
+            }.distinctBy { it.id }
+            if (changes.isEmpty()) {
+                AgentReply(ReplyType.REPLY, "I couldn't find that entry. Which one do you mean? Saying the date or amount helps.")
+            } else only(reply, changes = changes)
+        }
+        ReplyType.DRAFT -> {
+            val fixed = reply.entries.mapNotNull { fixEntry(it, ctx) }
+            if (fixed.isEmpty()) AgentReply(ReplyType.FOLLOW_UP, reply.message.ifBlank { "How much was it, and what for?" })
+            else only(reply, entries = fixed).copy(replacesOpenDraft = reply.replacesOpenDraft)
+        }
+        ReplyType.FOLLOW_UP, ReplyType.REPLY -> only(reply)
     }
-    if (fixed.isEmpty()) {
-        return AgentReply(ReplyType.FOLLOW_UP, reply.message.ifBlank { "How much was it, and what for?" })
-    }
-    return reply.copy(entries = fixed)
 }
+
+/** Keeps only the part of [r] that belongs to its type. */
+private fun only(
+    r: AgentReply,
+    entries: List<DraftEntry> = emptyList(),
+    action: Action? = null,
+    query: Query? = null,
+    changes: List<Change> = emptyList(),
+) = AgentReply(r.type, r.message, entries, false, action, query, changes)
+
+/** Repairs one proposed Entry, or returns null when it makes no sense. */
+fun fixEntry(e: DraftEntry, ctx: AgentContext): DraftEntry? {
+    if (e.amount <= 0) return null
+    val parsed = runCatching { LocalDate.parse(e.date) }.getOrNull() ?: ctx.today
+    val date = if (parsed.isAfter(ctx.today)) ctx.today else parsed
+    return when (e.kind) {
+        Kind.EXPENSE, Kind.INCOME -> {
+            val list = if (e.kind == Kind.EXPENSE) ctx.categories else ctx.sources
+            val label = e.label?.trim().takeUnless { it.isNullOrEmpty() } ?: "Other"
+            val match = list.firstOrNull { it.equals(label, ignoreCase = true) }
+            e.copy(date = date.toString(), label = match ?: label, newLabel = match == null, person = null, direction = null)
+        }
+        Kind.PERSON -> {
+            val person = e.person?.trim().takeUnless { it.isNullOrEmpty() } ?: return null
+            e.copy(date = date.toString(), person = person, direction = e.direction ?: return null, label = null, newLabel = false)
+        }
+    }
+}
+
+/** Turns a named period into inclusive dates. The week starts on Saturday, as in Bangladesh. */
+fun periodDates(period: String, today: LocalDate): Pair<LocalDate, LocalDate>? {
+    val p = period.trim().lowercase()
+    val weekStart = today.minusDays(((today.dayOfWeek.value - java.time.DayOfWeek.SATURDAY.value + 7) % 7).toLong())
+    return when {
+        p == "today" -> today to today
+        p == "yesterday" -> today.minusDays(1) to today.minusDays(1)
+        p == "this_week" -> weekStart to today
+        p == "last_week" -> weekStart.minusDays(7) to weekStart.minusDays(1)
+        p == "this_month" -> today.withDayOfMonth(1) to today
+        p == "last_month" -> today.minusMonths(1).withDayOfMonth(1) to today.withDayOfMonth(1).minusDays(1)
+        p == "this_year" -> today.withDayOfYear(1) to today
+        p.startsWith("month:") -> runCatching {
+            val ym = java.time.YearMonth.parse(p.removePrefix("month:"))
+            ym.atDay(1) to ym.atEndOfMonth()
+        }.getOrNull()
+        else -> null
+    }
+}
+
+/** Makes a Query safe: valid dates in order, not past today, labels spelled as on the Owner's lists. */
+fun fixQuery(q: Query?, ctx: AgentContext): Query? {
+    q ?: return null
+    val named = q.period?.let { periodDates(it, ctx.today) }
+    var from = named?.first ?: runCatching { LocalDate.parse(q.from) }.getOrNull() ?: return null
+    var to = named?.second ?: runCatching { LocalDate.parse(q.to) }.getOrNull() ?: return null
+    if (from.isAfter(to)) from = to.also { to = from }
+    if (to.isAfter(ctx.today)) to = ctx.today
+    if (from.isAfter(to)) from = to
+    val all = ctx.categories + ctx.sources
+    return q.copy(
+        from = from.toString(), to = to.toString(), period = null,
+        labels = q.labels.map { l -> all.firstOrNull { it.equals(l.trim(), true) } ?: l.trim() },
+        search = q.search?.trim()?.takeIf { it.isNotEmpty() },
+    )
+}
+
+private fun savedList(ctx: AgentContext): String =
+    ctx.savedEntries.take(40).joinToString("\n") { (id, e) ->
+        val what = when (e.kind) {
+            Kind.PERSON -> "person ${e.direction?.name?.lowercase()} ${e.person}"
+            else -> "${e.kind.name.lowercase()} ${e.label}"
+        }
+        "#$id ${e.date} $what ${e.amount}" + if (e.note.isNotBlank()) " \"${e.note}\"" else ""
+    }.ifBlank { "(none)" }
 
 private fun knownPeople(ctx: AgentContext): String =
     ctx.people.joinToString { p ->
@@ -233,9 +301,30 @@ Today is $weekday, ${ctx.today}. Timezone Asia/Dhaka.
       ("person" is the one that goes away, "into" the one kept; keep the known Person if only one is known.)
     - "rename Rafi to Rafi Ahmed" -> {"op": "rename_person", "person": "Rafi", "into": "Rafi Ahmed"}
     Use the known spelling for People in actions.
-14. Other questions about past spending, edits to saved Entries and deletions are coming in a later version:
-    for now reply type "reply" saying you can't do that yet.
-15. "message": one short friendly line in the Owner's language (Bangla script if they spoke Bangla,
+14. Questions about past money ("how much did I spend this week", "এই মাসে কত খরচ", "how much on transport in
+    November", "what did I spend yesterday", "how much tuition income this month", "what did I give Tanvir this month")
+    are type "query" with "query": {"period", "from", "to", "kinds", "labels", "person", "search"}. You do NOT answer
+    or add up anything yourself: the app calculates the answer from saved Entries.
+    - "period": the app turns it into dates, so use it whenever it fits: "today", "yesterday", "this_week",
+      "last_week", "this_month", "last_month", "this_year", or "month:YYYY-MM" for a named month (this year unless
+      that would be in the future; "October" = "month:${ctx.today.year}-10" if October ${ctx.today.year} has started).
+      No period mentioned: "this_month".
+    - Only for other ranges ("since the 15th", "1 to 10 November") leave "period" null and give ISO "from"/"to"
+      (inclusive).
+    - "kinds": ["expense"] for spending/খরচ, ["income"] for earning/আয়, ["person"] for lending/money with People,
+      [] for "what happened"/everything.
+    - "labels": Categories/Sources from the lists above, only when the Owner names one. "person": a known Person.
+    - "search": a word to find in notes, only for specific things that aren't a Category ("rickshaw", "burger").
+    - "How much does Rafi owe me" is still the show_person action, not a query.
+15. Corrections to SAVED Entries ("the rickshaw yesterday was 60 not 40", "change the lunch to Food",
+    "delete the last one", "remove the burger") are type "correction" with
+    "changes": [{"id": <id from Recently saved Entries>, "after": <the whole corrected Entry> or null to delete}].
+    "the last one"/"last entry"/শেষেরটা = the newest saved Entry (first in the list). Only use ids from the list.
+    If you can't tell which saved Entry they mean, reply type "follow_up" asking which one.
+    (Fixes to the open Draft are rule 12, not corrections.)
+    Never refuse or question a new Entry because a similar one is already saved: the Owner may pay or be paid
+    the same amount twice. Recently saved Entries are only for Corrections.
+16. "message": one short friendly line in the Owner's language (Bangla script if they spoke Bangla,
     English if they spoke English) summarising what you understood or asking your question.
 
 ## Recent Conversation
@@ -244,14 +333,19 @@ $turns
 ## Open Draft (waiting for approval)
 $open
 
+## Recently saved Entries (newest first)
+${savedList(ctx)}
+
 ## Output
 Reply with JSON only:
-{"type": "draft" | "follow_up" | "reply" | "action",
+{"type": "draft" | "follow_up" | "reply" | "action" | "query" | "correction",
  "message": "...",
  "replaces_open_draft": false,
  "entries": [{"kind": "expense|income|person", "amount": 0, "date": "YYYY-MM-DD",
               "label": "Category or Source, or null", "person": "name or null",
               "direction": "gave|received|forgave or null", "note": "..."}],
- "action": null}
+ "action": null,
+ "query": null,
+ "changes": []}
 """.trimIndent()
 }

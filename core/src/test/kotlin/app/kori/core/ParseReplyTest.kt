@@ -68,4 +68,14 @@ class ParseReplyTest {
         val r = parseReply("""{"type":"action","message":"","action":{"op":"merge_people","person":"Rafiul"}}""", ctx)
         assertEquals(ReplyType.REPLY, r.type)
     }
+
+    @Test
+    fun `a query with a named period and null dates is understood`() {
+        val r = parseReply(
+            """{"type":"query","query":{"period":"last_week","from":null,"to":null,"kinds":["expense"],"person":null}}""", ctx,
+        )
+        assertEquals(ReplyType.QUERY, r.type)
+        assertEquals("2026-11-21", r.query!!.from)
+        assertEquals("2026-11-27", r.query!!.to)
+    }
 }
