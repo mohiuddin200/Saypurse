@@ -9,7 +9,7 @@
 Say *"রিকশা ভাড়া ৬০ টাকা, চা ২০"* or *"Rafi ke 500 taka dilam"*, and Saypurse files it.<br/>
 Later, ask *"how much did I spend this month?"* and it tells you.
 
-[![Download APK](https://img.shields.io/github/v/release/mohiuddin200/kori?label=Download%20APK&logo=android&color=0f9d8a)](https://github.com/mohiuddin200/kori/releases/latest)
+[![Download APK](https://img.shields.io/github/v/release/mohiuddin200/Saypurse?label=Download%20APK&logo=android&color=0f9d8a)](https://github.com/mohiuddin200/Saypurse/releases/latest)
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3ddc84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?logo=kotlin&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue)
@@ -84,7 +84,7 @@ A **home-screen widget** and a **Quick Settings tile** let you record *"rickshaw
 ## Install
 
 ### 1. Download the app
-1. On your Android phone (Android 8.0 or newer), open the **[latest release](https://github.com/mohiuddin200/kori/releases/latest)**.
+1. On your Android phone (Android 8.0 or newer), open the **[latest release](https://github.com/mohiuddin200/Saypurse/releases/latest)**.
 2. Download **`Saypurse.apk`**.
 3. Open it. If Android asks, allow **"Install unknown apps"** for your browser or Files app, then tap **Install**.
 
@@ -130,11 +130,11 @@ flowchart LR
 **You need:** JDK 17 or newer, the Android SDK (platform 36), and an Android phone or emulator.
 
 ```bash
-git clone https://github.com/mohiuddin200/kori.git
+git clone https://github.com/mohiuddin200/Saypurse.git
 ```
 
 ```bash
-cd kori
+cd Saypurse
 ```
 
 ```bash
@@ -179,7 +179,7 @@ The first runs against DeepSeek; `-Pgemini` runs the free Gemini mode.
 ## Project structure
 
 ```
-kori/
+Saypurse/
 ├── core/                  Pure Kotlin: the brain, fully unit-tested
 │   ├── Agent.kt           Talks to the AI, builds the prompt, repairs its JSON
 │   ├── Speech.kt          Gemini / Groq speech-to-text with fallback
@@ -209,7 +209,7 @@ kori/
 - [ ] Recurring entries (rent, subscriptions)
 - [ ] Spoken replies
 
-Have an idea? [Open an issue](https://github.com/mohiuddin200/kori/issues).
+Have an idea? [Open an issue](https://github.com/mohiuddin200/Saypurse/issues).
 
 ## Contributing
 
