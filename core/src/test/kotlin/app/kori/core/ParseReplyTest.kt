@@ -1,0 +1,54 @@
+package app.kori.core
+
+import java.time.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class ParseReplyTest {
+    private val ctx = AgentContext(
+        today = LocalDate.of(2026, 11, 30), ownerName = "",
+        categories = STARTER_CATEGORIES, sources = STARTER_SOURCES, people = listOf("Rafi"),
+    )
+
+    @Test
+    fun `matches labels to the Owner's list ignoring case`() {
+        val r = parseReply(
+            """{"type":"draft","entries":[{"kind":"expense","amount":40,"date":"2026-11-30","label":"transport"}]}""", ctx,
+        )
+        assertEquals("Transport", r.entries.single().label)
+        assertEquals(false, r.entries.single().newLabel)
+    }
+
+    @Test
+    fun `marks unknown labels as new`() {
+        val r = parseReply(
+            """{"type":"draft","entries":[{"kind":"expense","amount":40,"date":"2026-11-30","label":"Snacks"}]}""", ctx,
+        )
+        assertTrue(r.entries.single().newLabel)
+    }
+
+    @Test
+    fun `drops person entries without a name and falls back to a follow-up`() {
+        val r = parseReply(
+            """{"type":"draft","message":"","entries":[{"kind":"person","amount":500,"date":"2026-11-30","direction":"gave"}]}""", ctx,
+        )
+        assertEquals(ReplyType.FOLLOW_UP, r.type)
+        assertTrue(r.entries.isEmpty())
+    }
+
+    @Test
+    fun `bad dates become today and zero amounts are dropped`() {
+        val r = parseReply(
+            """{"type":"draft","entries":[
+                {"kind":"expense","amount":40,"date":"yesterday","label":"Food"},
+                {"kind":"expense","amount":0,"date":"2026-11-30","label":"Food"}]}""", ctx,
+        )
+        assertEquals(listOf("2026-11-30"), r.entries.map { it.date })
+    }
+
+    @Test
+    fun `garbage becomes a polite reply`() {
+        assertEquals(ReplyType.REPLY, parseReply("not json", ctx).type)
+    }
+}

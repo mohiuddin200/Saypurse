@@ -1,0 +1,86 @@
+package app.kori.data
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * The Owner's settings. API keys are encrypted with a key held in the Android Keystore,
+ * so they never sit on disk in plain text.
+ */
+class Settings(context: Context) {
+    private val prefs = context.getSharedPreferences("kori", Context.MODE_PRIVATE)
+
+    var ownerName: String
+        get() = prefs.getString("owner_name", "").orEmpty()
+        set(v) = prefs.edit().putString("owner_name", v.trim()).apply()
+
+    var deepseekKey: String
+        get() = secret("deepseek_key")
+        set(v) = putSecret("deepseek_key", v)
+
+    var geminiKey: String
+        get() = secret("gemini_key")
+        set(v) = putSecret("gemini_key", v)
+
+    var groqKey: String
+        get() = secret("groq_key")
+        set(v) = putSecret("groq_key", v)
+
+    var baseUrl: String
+        get() = prefs.getString("base_url", null) ?: "https://api.deepseek.com"
+        set(v) = prefs.edit().putString("base_url", v.trim()).apply()
+
+    var model: String
+        get() = prefs.getString("model", null) ?: "deepseek-chat"
+        set(v) = prefs.edit().putString("model", v.trim()).apply()
+
+    val isSetUp: Boolean
+        get() = ownerName.isNotBlank() && deepseekKey.isNotBlank() &&
+            (geminiKey.isNotBlank() || groqKey.isNotBlank())
+
+    private fun secret(name: String): String {
+        val stored = prefs.getString(name, null) ?: return ""
+        return runCatching {
+            val bytes = Base64.decode(stored, Base64.NO_WRAP)
+            val cipher = Cipher.getInstance(TRANSFORM)
+            cipher.init(Cipher.DECRYPT_MODE, keystoreKey(), GCMParameterSpec(128, bytes, 0, 12))
+            String(cipher.doFinal(bytes, 12, bytes.size - 12))
+        }.getOrDefault("")
+    }
+
+    private fun putSecret(name: String, value: String) {
+        val v = value.trim()
+        if (v.isEmpty()) {
+            prefs.edit().remove(name).apply(); return
+        }
+        val cipher = Cipher.getInstance(TRANSFORM)
+        cipher.init(Cipher.ENCRYPT_MODE, keystoreKey())
+        val out = cipher.iv + cipher.doFinal(v.toByteArray())
+        prefs.edit().putString(name, Base64.encodeToString(out, Base64.NO_WRAP)).apply()
+    }
+
+    private fun keystoreKey(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
+            init(
+                KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .build(),
+            )
+        }.generateKey()
+    }
+
+    private companion object {
+        const val ALIAS = "kori-secrets"
+        const val TRANSFORM = "AES/GCM/NoPadding"
+    }
+}

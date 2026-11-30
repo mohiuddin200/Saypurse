@@ -1,0 +1,50 @@
+{"id":1,"say":"রিকশা ভাড়া ৪০ টাকা","type":"draft","entries":[{"kind":"expense","amount":40,"label":"Transport","date":"2026-11-30"}]}
+{"id":2,"say":"Rafi ke 500 taka dilam","type":"draft","entries":[{"kind":"person","amount":500,"person":"Rafi","direction":"gave"}]}
+{"id":3,"say":"রাফিকে ৫০০ টাকা দিলাম","type":"draft","entries":[{"kind":"person","amount":500,"person":"Rafi","direction":"gave"}]}
+{"id":4,"say":"Rafi paid me back 300","type":"draft","entries":[{"kind":"person","amount":300,"person":"Rafi","direction":"received"}]}
+{"id":5,"say":"আজকে বাজারে চাল 200 তেল 180","type":"draft","entries":[{"kind":"expense","amount":200,"label":"Groceries"},{"kind":"expense","amount":180,"label":"Groceries"}]}
+{"id":6,"say":"rice 200, oil 180, rickshaw home 40","type":"draft","entries":[{"kind":"expense","amount":200,"label":"Groceries"},{"kind":"expense","amount":180,"label":"Groceries"},{"kind":"expense","amount":40,"label":"Transport"}]}
+{"id":7,"say":"Spent 80 taka on rickshaw to university yesterday","type":"draft","entries":[{"kind":"expense","amount":80,"label":"Transport","date":"2026-11-29"}]}
+{"id":8,"say":"গতকাল Foodpanda থেকে বার্গার অর্ডার করেছি 450 টাকা","type":"draft","entries":[{"kind":"expense","amount":450,"label":"Food","date":"2026-11-29"}]}
+{"id":9,"say":"CNG ভাড়া দেড়শো টাকা","type":"draft","entries":[{"kind":"expense","amount":150,"label":"Transport"}]}
+{"id":10,"say":"সাড়ে তিনশো টাকার ওষুধ কিনলাম","type":"draft","entries":[{"kind":"expense","amount":350,"label":"Health"}]}
+{"id":11,"say":"আম্মু বিকাশে 3000 টাকা পাঠাইছে","type":"draft","entries":[{"kind":"income","amount":3000,"label":"Family"}]}
+{"id":12,"say":"Ammu ke bikashe 3000 taka pathalam","type":"draft","entries":[{"kind":"expense","amount":3000,"label":"Family"}]}
+{"id":13,"say":"Bhaiya sent 2000, I will return it next month","type":"draft","entries":[{"kind":"person","amount":2000,"person":"Bhaiya","direction":"received"}]}
+{"id":14,"say":"তানভীর আমাকে 2000 টাকা ধার দিছে, পরের মাসে ফেরত দিব","type":"draft","entries":[{"kind":"person","amount":2000,"person":"Tanvir","direction":"received"}]}
+{"id":15,"say":"টিউশন থেকে ৫০০০ টাকা পাইলাম","type":"draft","entries":[{"kind":"income","amount":5000,"label":"Tuition"}]}
+{"id":16,"say":"Got my tuition fee 6000 today","type":"draft","entries":[{"kind":"income","amount":6000,"label":"Tuition"}]}
+{"id":17,"say":"বিকাশে মোবাইল রিচার্জ 100 টাকা","type":"draft","entries":[{"kind":"expense","amount":100,"label":"Mobile & Internet"}]}
+{"id":18,"say":"Mehedi bhai ke 1200 taka return dilam","type":"draft","entries":[{"kind":"person","amount":1200,"person":"Mehedi","direction":"gave"}]}
+{"id":19,"say":"Dinner 600 with Rafi and Tanvir, split three ways","type":"draft","entries":[{"kind":"expense","amount":200,"label":"Food"},{"kind":"person","amount":200,"person":"Rafi","direction":"gave"},{"kind":"person","amount":200,"person":"Tanvir","direction":"gave"}]}
+{"id":20,"say":"I paid 600 for dinner with Rafi, he will pay his half","type":"draft","entries":[{"kind":"expense","amount":300,"label":"Food"},{"kind":"person","amount":300,"person":"Rafi","direction":"gave"}]}
+{"id":21,"say":"আজকে লাঞ্চে 250 টাকা খরচ হইছে","type":"draft","entries":[{"kind":"expense","amount":250,"label":"Food"}]}
+{"id":22,"say":"saiful took 400 from me as a loan","type":"draft","entries":[{"kind":"person","amount":400,"person":"Saiful","direction":"gave"}]}
+{"id":23,"say":"Aqib already paid 200","type":"draft","entries":[{"kind":"person","amount":200,"person":"Aqib","direction":"received"}]}
+{"id":24,"say":"5000 for semester fee","type":"draft","entries":[{"kind":"expense","amount":5000,"label":"Education"}]}
+{"id":25,"say":"2000 for exam fee","type":"draft","entries":[{"kind":"expense","amount":2000,"label":"Education"}]}
+{"id":26,"say":"spent 100 on breakfast in a restaurant","type":"draft","entries":[{"kind":"expense","amount":100,"label":"Food"}]}
+{"id":27,"say":"বাসা ভাড়া দিলাম ৮০০০","type":"draft","entries":[{"kind":"expense","amount":8000,"label":"Rent"}]}
+{"id":28,"say":"দেড় হাজার টাকার শার্ট কিনলাম","type":"draft","entries":[{"kind":"expense","amount":1500,"label":"Shopping"}]}
+{"id":29,"say":"আড়াইশো টাকার চা নাস্তা","type":"draft","entries":[{"kind":"expense","amount":250,"label":"Food"}]}
+{"id":30,"say":"Paid electricity bill 1350","type":"draft","entries":[{"kind":"expense","amount":1350,"label":"Bills"}]}
+{"id":31,"say":"পরশু বাসে 30 টাকা গেছে","type":"draft","entries":[{"kind":"expense","amount":30,"label":"Transport","date":"2026-11-28"}]}
+{"id":32,"say":"On Friday I spent 220 on groceries","type":"draft","entries":[{"kind":"expense","amount":220,"label":"Groceries","date":"2026-11-27"}]}
+{"id":33,"say":"Pathao ride 180 taka","type":"draft","entries":[{"kind":"expense","amount":180,"label":"Transport"}]}
+{"id":34,"say":"freelance payment 15000 received","type":"draft","entries":[{"kind":"income","amount":15000,"label":"Freelance"}]}
+{"id":35,"say":"Tanvir ke 300 dilam, ar Rafi amake 200 dilo","type":"draft","entries":[{"kind":"person","amount":300,"person":"Tanvir","direction":"gave"},{"kind":"person","amount":200,"person":"Rafi","direction":"received"}]}
+{"id":36,"say":"রাফি আমাকে ৫০০ টাকা ফেরত দিছে","type":"draft","entries":[{"kind":"person","amount":500,"person":"Rafi","direction":"received"}]}
+{"id":37,"say":"Bought a gift for Ammu 1200","type":"draft","entries":[{"kind":"expense","amount":1200,"label":"Gifts"}]}
+{"id":38,"say":"WiFi bill 1000","type":"draft","entries":[{"kind":"expense","amount":1000,"label":"Mobile & Internet"}]}
+{"id":39,"say":"gave Rafi some money","type":"follow_up"}
+{"id":40,"say":"spent money on lunch","type":"follow_up"}
+{"id":41,"say":"I will pay Rafi 500 tomorrow","type":"reply"}
+{"id":42,"say":"Rafi will give me 300 on Friday","type":"reply"}
+{"id":43,"say":"spent 20 dollars on a course","type":"reply"}
+{"id":44,"say":"এই সপ্তাহে কত খরচ হইছে?","type":"reply"}
+{"id":45,"say":"Delete the last one","type":"reply"}
+{"id":46,"say":"500","type":"draft","turns":[{"owner":true,"text":"gave Rafi some money"},{"owner":false,"text":"How much did you give Rafi?"}],"entries":[{"kind":"person","amount":500,"person":"Rafi","direction":"gave"}]}
+{"id":47,"say":"না, 150","type":"draft","replaces":true,"open":[{"kind":"expense","amount":50,"date":"2026-11-30","label":"Transport","note":"CNG"}],"entries":[{"kind":"expense","amount":150,"label":"Transport"}]}
+{"id":48,"say":"that was yesterday","type":"draft","replaces":true,"open":[{"kind":"expense","amount":250,"date":"2026-11-30","label":"Food","note":"lunch"}],"entries":[{"kind":"expense","amount":250,"label":"Food","date":"2026-11-29"}]}
+{"id":49,"say":"Rafiq ke 700 dilam","type":"draft","entries":[{"kind":"person","amount":700,"person":"Rafiq","direction":"gave"}]}
+{"id":50,"say":"Abbu gave me 5000 as a loan for the laptop, I'll pay back","type":"draft","entries":[{"kind":"person","amount":5000,"direction":"received"}]}

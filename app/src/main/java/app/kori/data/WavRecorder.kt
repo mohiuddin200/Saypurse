@@ -1,4 +1,4 @@
-package app.kori
+package app.kori.data
 
 import android.annotation.SuppressLint
 import android.media.AudioFormat
