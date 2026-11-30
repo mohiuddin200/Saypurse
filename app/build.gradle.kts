@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -13,12 +15,29 @@ android {
         applicationId = "app.kori"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.0"
+        versionCode = 3
+        versionName = "1.0.0"
+    }
+
+    // The release key lives outside the repo (see scripts/env.sh). Without it, release builds stay unsigned.
+    val signingFile = file(System.getenv("KORI_SIGNING") ?: "/data/android/keys/kori-signing.properties")
+    val signing = Properties().apply { if (signingFile.exists()) signingFile.inputStream().use { load(it) } }
+    signingConfigs {
+        if (signing.isNotEmpty()) {
+            create("release") {
+                storeFile = file(signing.getProperty("storeFile"))
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -45,6 +64,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("androidx.biometric:biometric:1.1.0")
+    // biometric 1.1.0 drags in Fragment 1.2, whose FragmentActivity loses permission/file-picker results.
+    implementation("androidx.fragment:fragment-ktx:1.8.6")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
 
     val room = "2.7.1"
