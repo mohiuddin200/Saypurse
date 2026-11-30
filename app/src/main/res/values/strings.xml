@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_description">Tap and tell Kori what you spent</string>
-    <string name="tile_label">Tell Kori</string>
+    <string name="widget_description">Tap and tell Saypurse what you spent</string>
+    <string name="tile_label">Tell Saypurse</string>
 </resources>

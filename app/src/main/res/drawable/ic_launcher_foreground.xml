@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon foreground (108dp canvas, art inside the 66dp safe zone): teal purse, dark wave bars. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M42,42A12,12 0 0,1 66,42"
+        android:strokeWidth="4.8"
+        android:strokeColor="#33D1B8"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#33D1B8"
+        android:pathData="M38.4,42H69.6A10.8,10.8 0 0,1 80.4,52.8V67.2A10.8,10.8 0 0,1 69.6,78H38.4A10.8,10.8 0 0,1 27.6,67.2V52.8A10.8,10.8 0 0,1 38.4,42Z" />
+    <path
+        android:pathData="M48,54V66M54,50.4V69.6M60,54V66"
+        android:strokeWidth="4.2"
+        android:strokeColor="#062923"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#062923"
+        android:pathData="M42,60m-2.1,0a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0M66,60m-2.1,0a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0" />
+</vector>

@@ -90,7 +90,7 @@ class QuickCaptureActivity : ComponentActivity() {
     private var dismissing = false
 
     private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) listen() else step = Step.Message("Kori needs the microphone. Allow it in the app first.")
+        if (granted) listen() else step = Step.Message("Saypurse needs the microphone. Allow it in the app first.")
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,7 +100,7 @@ class QuickCaptureActivity : ComponentActivity() {
             setTurnScreenOn(true)
         }
         if (!repo.settings.isSetUp) {
-            step = Step.Message("Open Kori once to set it up first.")
+            step = Step.Message("Open Saypurse once to set it up first.")
         } else {
             startListening()
         }
@@ -150,7 +150,7 @@ class QuickCaptureActivity : ComponentActivity() {
             val (owner, reply) = repo.exchange(id) ?: return@launch
             step = when {
                 owner.state == "pending" -> Step.SavedForLater
-                reply == null -> Step.Message("Something went wrong. Open Kori to see it.")
+                reply == null -> Step.Message("Something went wrong. Open Saypurse to see it.")
                 else -> Step.Result(owner.text, reply)
             }
         }
@@ -187,7 +187,7 @@ class QuickCaptureActivity : ComponentActivity() {
                     .clickable(interactionSource = MutableInteractionSource(), indication = null) {},
             ) {
                 Column(Modifier.navigationBarsPadding().padding(20.dp)) {
-                    Text("কড়ি Kori", style = MaterialTheme.typography.labelLarge)
+                    Text("Saypurse", style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.size(8.dp))
                     when (val s = step) {
                         is Step.Listening -> Listening(s.seconds)
@@ -239,11 +239,11 @@ class QuickCaptureActivity : ComponentActivity() {
                 }
             }
             m.type in setOf("answer", "action", "correction") -> {
-                Text("That needs Kori open.", style = MaterialTheme.typography.titleMedium)
+                Text("That needs Saypurse open.", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.size(12.dp))
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                     TextButton(onClick = { finish() }) { Text("Close") }
-                    Button(onClick = { openKori() }) { Text("Open Kori") }
+                    Button(onClick = { openKori() }) { Text("Open Saypurse") }
                 }
             }
             else -> Done(m.text)
@@ -265,10 +265,10 @@ class QuickCaptureActivity : ComponentActivity() {
         when {
             saved -> Text("Saved ✓", style = MaterialTheme.typography.titleMedium)
             unknown.isNotEmpty() -> {
-                Text("${unknown.joinToString()} is new to me. Finish this in Kori.", style = MaterialTheme.typography.bodyMedium)
+                Text("${unknown.joinToString()} is new to me. Finish this in Saypurse.", style = MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                     TextButton(onClick = { finish() }) { Text("Later") }
-                    Button(onClick = { openKori() }) { Text("Open Kori") }
+                    Button(onClick = { openKori() }) { Text("Open Saypurse") }
                 }
             }
             else -> Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {

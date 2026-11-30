@@ -56,10 +56,10 @@ fun decodeBackup(text: String): Result<BackupFile> = runCatching {
     val b = try {
         backupJson.decodeFromString(BackupFile.serializer(), text)
     } catch (e: Exception) {
-        error("This isn't a Kori backup file.")
+        error("This isn't a Saypurse backup file.")
     }
-    check(b.app == "kori") { "This isn't a Kori backup file." }
-    check(b.version <= BackupFile.VERSION) { "This backup is from a newer Kori. Update the app first." }
+    check(b.app == "kori") { "This isn't a Saypurse backup file." }
+    check(b.version <= BackupFile.VERSION) { "This backup is from a newer Saypurse. Update the app first." }
     val personIds = b.people.map { it.id }.toSet()
     check(personIds.size == b.people.size) { "The backup lists the same person twice." }
     check(b.people.map { it.name.lowercase() }.toSet().size == b.people.size) { "The backup has two people with the same name." }

@@ -5,44 +5,37 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.kori.core.Kind
 import app.kori.data.Settings
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     settings: Settings,
@@ -57,6 +50,7 @@ fun SettingsScreen(
     onRestore: () -> Unit,
     onBack: () -> Unit,
 ) {
+    val c = Kori.colors
     val scope = rememberCoroutineScope()
     var confirmRemove by remember { mutableStateOf<Triple<Kind, String, Int>?>(null) }
     fun askRemove(k: Kind, l: String) {
@@ -83,54 +77,73 @@ fun SettingsScreen(
         settings.appLock = lock
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Settings") },
-                navigationIcon = { IconButton(onClick = { save(); onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-            )
-        },
-    ) { pad ->
+    KoriScreen {
+        KoriTopBar(title = "Settings", onBack = { save(); onBack() })
         Column(
-            Modifier.padding(pad).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            OutlinedTextField(name, { name = it }, label = { Text("Your name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Lock Kori", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Fingerprint or PIN to open Kori. The widget and tile still work without it, but can only add.",
-                        style = MaterialTheme.typography.bodySmall,
+            KoriField(name, { name = it }, label = "Your name")
+
+            KoriCard(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Tile(Tone.ACCENT, size = 40.dp, icon = Icons.Outlined.Lock)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Lock Saypurse", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Fingerprint or PIN to open Saypurse. The widget and tile still work without it, but can only add.",
+                            color = c.muted, fontSize = 13.sp, lineHeight = 18.sp,
+                        )
+                    }
+                    Switch(
+                        checked = lock, onCheckedChange = { lock = it },
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = c.accent, checkedThumbColor = c.onAccent,
+                            uncheckedTrackColor = c.surfaceHigh, uncheckedBorderColor = c.border, uncheckedThumbColor = c.muted,
+                        ),
                     )
                 }
-                Switch(checked = lock, onCheckedChange = { lock = it })
             }
-            KeyField("DeepSeek API key", deepseek, "Understands what you say") { deepseek = it }
-            KeyField("Gemini API key", gemini, "Hears your voice (first choice)") { gemini = it }
-            KeyField("Groq API key", groq, "Hears your voice if Gemini is busy") { groq = it }
-            OutlinedTextField(model, { model = it }, label = { Text("Model") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(baseUrl, { baseUrl = it }, label = { Text("API address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+
+            Section("AI keys") {
+                KeyField("DeepSeek API key", deepseek, "Understands what you say") { deepseek = it }
+                KeyField("Gemini API key", gemini, "Hears your voice (first choice)") { gemini = it }
+                KeyField("Groq API key", groq, "Hears your voice if Gemini is busy") { groq = it }
+                KoriField(model, { model = it }, label = "Model")
+                KoriField(baseUrl, { baseUrl = it }, label = "API address")
+            }
 
             LabelEditor("Categories (for Expenses)", categories, { addLabel(Kind.EXPENSE, it) }, { askRemove(Kind.EXPENSE, it) })
             LabelEditor("Sources (for Income)", sources, { addLabel(Kind.INCOME, it) }, { askRemove(Kind.INCOME, it) })
 
-            HorizontalDivider()
-            Text("Backup", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Kori saves a backup to Downloads/Kori every week. Keep a copy somewhere else too, " +
-                    "like Google Drive: if the phone is lost, that copy is all there is. Backups hold your entries, " +
-                    "people and lists, not your API keys.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Text("Last backup: $lastBackup", style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onBackupNow) { Text("Back up now") }
-                OutlinedButton(onClick = onRestore) { Text("Restore…") }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FieldLabel("Backup")
+                KoriCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Last backup: $lastBackup", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text(
+                            "Saypurse saves a backup to Downloads/Kori every week. Keep a copy somewhere else too, " +
+                                "like Google Drive: if the phone is lost, that copy is all there is. Backups hold your entries, " +
+                                "people and lists, not your API keys.",
+                            color = c.muted, fontSize = 13.sp, lineHeight = 18.sp,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SecondaryButton(
+                                "Back up now", onBackupNow, Modifier.weight(1f), height = 46.dp,
+                                color = c.accentText, container = c.accentSoft, borderColor = c.accentSoft,
+                            )
+                            SecondaryButton("Restore…", onRestore, Modifier.weight(1f), height = 46.dp)
+                        }
+                    }
+                }
             }
-            HorizontalDivider()
-
-            Button(onClick = { save(); onBack() }, modifier = Modifier.fillMaxWidth()) { Text("Save") }
+        }
+        BottomAction {
+            PrimaryButton("Save", { save(); onBack() }, Modifier.fillMaxWidth())
         }
     }
 
@@ -139,31 +152,45 @@ fun SettingsScreen(
             onDismissRequest = { confirmRemove = null },
             title = { Text("Delete $l?") },
             text = { Text("$n ${if (n == 1) "entry uses" else "entries use"} $l. They will move to Other.") },
-            confirmButton = { TextButton(onClick = { removeLabel(k, l); confirmRemove = null }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { confirmRemove = null }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { removeLabel(k, l); confirmRemove = null }) { Text("Delete", color = c.negative) } },
+            dismissButton = { TextButton(onClick = { confirmRemove = null }) { Text("Cancel", color = c.muted) } },
         )
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        FieldLabel(title)
+        content()
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LabelEditor(title: String, items: List<String>, add: (String) -> Unit, remove: (String) -> Unit) {
+    val c = Kori.colors
     var adding by remember { mutableStateOf("") }
-    Text(title, style = MaterialTheme.typography.titleMedium)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items.forEach { l ->
-            InputChip(
-                selected = false, onClick = {}, label = { Text(l) },
-                trailingIcon = {
-                    if (l != "Other") {
-                        IconButton(onClick = { remove(l) }) { Icon(Icons.Default.Close, "Remove $l") }
-                    }
-                },
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        FieldLabel(title)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items.forEach { l ->
+                KoriChip(
+                    l, onClick = {},
+                    trailing = if (l == "Other") null else {
+                        {
+                            IconButton(onClick = { remove(l) }, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Default.Close, "Remove $l", tint = c.muted, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    },
+                )
+            }
         }
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(adding, { adding = it }, label = { Text("Add") }, singleLine = true, modifier = Modifier.weight(1f))
-        TextButton(enabled = adding.isNotBlank(), onClick = { add(adding); adding = "" }) { Text("Add") }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            KoriField(adding, { adding = it }, Modifier.weight(1f), placeholder = "Add new…")
+            Spacer(Modifier.size(8.dp))
+            SecondaryButton("Add", { add(adding); adding = "" }, enabled = adding.isNotBlank(), height = 52.dp)
+        }
     }
 }

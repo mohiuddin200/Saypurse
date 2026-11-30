@@ -28,14 +28,14 @@ class BackupTest {
 
     @Test
     fun `rejects files that are not Kori backups`() {
-        assertEquals("This isn't a Kori backup file.", decodeBackup("""{"hello":1}""").exceptionOrNull()?.message)
-        assertEquals("This isn't a Kori backup file.", decodeBackup(encodeBackup(good.copy(app = "other"))).exceptionOrNull()?.message)
+        assertEquals("This isn't a Saypurse backup file.", decodeBackup("""{"hello":1}""").exceptionOrNull()?.message)
+        assertEquals("This isn't a Saypurse backup file.", decodeBackup(encodeBackup(good.copy(app = "other"))).exceptionOrNull()?.message)
     }
 
     @Test
     fun `rejects broken links and newer versions`() {
         val orphan = good.copy(entries = good.entries + BackupFile.Entry(12, "person", 5, "2026-11-30", personId = 9, direction = "gave", createdAt = 3))
         assertTrue(decodeBackup(encodeBackup(orphan)).exceptionOrNull()!!.message!!.contains("missing person"))
-        assertTrue(decodeBackup(encodeBackup(good.copy(version = 2))).exceptionOrNull()!!.message!!.contains("newer Kori"))
+        assertTrue(decodeBackup(encodeBackup(good.copy(version = 2))).exceptionOrNull()!!.message!!.contains("newer Saypurse"))
     }
 }

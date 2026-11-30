@@ -150,7 +150,7 @@ object Statement {
 
         val foot = "+ adds to what $person owes · − reduces it"
         c.drawText(foot, PAD, y + 56, small)
-        val mark = "Kept with কড়ি Kori"
+        val mark = "Kept with Saypurse"
         c.drawText(mark, W - PAD - small.measureText(mark), y + 100, small)
         return bmp
     }

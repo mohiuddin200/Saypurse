@@ -36,6 +36,8 @@ import app.kori.ui.Statement
 import app.kori.ui.KoriTheme
 import app.kori.ui.LockedScreen
 import app.kori.ui.SetupScreen
+import app.kori.ui.Tab
+import app.kori.ui.TabHost
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -52,6 +54,8 @@ class MainActivity : FragmentActivity() {
     private var personId by mutableStateOf<Long?>(null)
     /** Where Back goes from a Person page. */
     private var personFrom by mutableStateOf(Screen.CONVERSATION)
+    /** Which tab Back goes to from Settings. */
+    private var settingsFrom by mutableStateOf(Screen.CONVERSATION)
     private var recordingSeconds by mutableStateOf<Int?>(null)
     private val recorder = WavRecorder()
     private var recordingFile: File? = null
@@ -80,7 +84,7 @@ class MainActivity : FragmentActivity() {
                 Intent.createChooser(
                     Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, uri)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
-                    "Keep a copy of your Kori backup",
+                    "Keep a copy of your Saypurse backup",
                 ),
             )
         }
@@ -140,7 +144,7 @@ class MainActivity : FragmentActivity() {
                 title = { Text("Replace everything?") },
                 text = {
                     Text(
-                        "This backup has ${b.summary()}. Restoring replaces ALL entries, people and lists in Kori now, " +
+                        "This backup has ${b.summary()}. Restoring replaces ALL entries, people and lists in Saypurse now, " +
                             "and clears the conversation. This can't be undone.",
                     )
                 },
@@ -163,7 +167,7 @@ class MainActivity : FragmentActivity() {
                 onRestore = { pickBackup.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
             ) { screen = Screen.CONVERSATION }
             Screen.SETTINGS -> {
-                BackHandler { screen = Screen.CONVERSATION }
+                BackHandler { screen = settingsFrom }
                 SettingsScreen(
                     settings = repo.settings,
                     categories = categories.map { it.name },
@@ -178,16 +182,18 @@ class MainActivity : FragmentActivity() {
                     },
                     onBackupNow = { backupNow() },
                     onRestore = { pickBackup.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
-                    onBack = { screen = Screen.CONVERSATION },
+                    onBack = { screen = settingsFrom },
                 )
             }
             Screen.PEOPLE -> {
                 BackHandler { screen = Screen.CONVERSATION }
-                PeopleScreen(
-                    people = people,
-                    open = { id -> personId = id; personFrom = Screen.PEOPLE; screen = Screen.PERSON },
-                    onBack = { screen = Screen.CONVERSATION },
-                )
+                TabHost(Tab.PEOPLE, ::openTab) {
+                    PeopleScreen(
+                        people = people,
+                        open = { id -> personId = id; personFrom = Screen.PEOPLE; screen = Screen.PERSON },
+                        openSettings = { settingsFrom = Screen.PEOPLE; screen = Screen.SETTINGS },
+                    )
+                }
             }
             Screen.PERSON -> {
                 val pl = people.firstOrNull { it.person.id == personId }
@@ -224,7 +230,7 @@ class MainActivity : FragmentActivity() {
                     )
                 }
             }
-            Screen.CONVERSATION -> ConversationScreen(
+            Screen.CONVERSATION -> TabHost(Tab.CHAT, ::openTab) { ConversationScreen(
                 ConversationState(
                     messages = messages,
                     busy = busy,
@@ -246,15 +252,18 @@ class MainActivity : FragmentActivity() {
                     approve = { id -> app.scope.launch { repo.approve(id) } },
                     discard = { id -> app.scope.launch { repo.discard(id) } },
                     editDraft = { id, entries -> app.scope.launch { repo.editDraft(id, entries) } },
-                    openSettings = { screen = Screen.SETTINGS },
+                    openSettings = { settingsFrom = Screen.CONVERSATION; screen = Screen.SETTINGS },
                     resolveName = { id, heard, existing -> app.scope.launch { resolveName(id, heard, existing) } },
                     confirmAction = { id -> app.scope.launch { repo.confirmAction(id) } },
                     approveCorrection = { id -> app.scope.launch { repo.approveCorrection(id) } },
                     openPerson = { name -> openPerson(name) },
-                    openPeople = { screen = Screen.PEOPLE },
                 ),
-            )
+            ) }
         }
+    }
+
+    private fun openTab(t: Tab) {
+        screen = if (t == Tab.PEOPLE) Screen.PEOPLE else Screen.CONVERSATION
     }
 
     private suspend fun resolveName(messageId: Long, heard: String, existing: String?) {

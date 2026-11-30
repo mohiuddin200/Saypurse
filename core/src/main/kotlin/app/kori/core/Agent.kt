@@ -238,11 +238,11 @@ private fun knownPeople(ctx: AgentContext): String =
 fun systemPrompt(ctx: AgentContext): String {
     val weekday = ctx.today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
     val turns = ctx.recentTurns.takeLast(10).joinToString("\n") {
-        (if (it.fromOwner) "Owner: " else "Kori: ") + it.text
+        (if (it.fromOwner) "Owner: " else "Saypurse: ") + it.text
     }.ifBlank { "(none)" }
     val open = ctx.openDraft?.let { json.encodeToString(kotlinx.serialization.builtins.ListSerializer(DraftEntry.serializer()), it) } ?: "(none)"
     return """
-You are Kori, a money-keeping agent for one person in Bangladesh (the Owner${if (ctx.ownerName.isNotBlank()) ", ${ctx.ownerName}" else ""}).
+You are Saypurse, a money-keeping agent for one person in Bangladesh (the Owner${if (ctx.ownerName.isNotBlank()) ", ${ctx.ownerName}" else ""}).
 The Owner tells you, in Bangla, English or a mix (often Banglish in Latin letters), what happened with their money.
 The text may come from speech recognition, so expect misheard words and fix them sensibly.
 You turn it into Entries the Owner approves. You never save anything yourself.

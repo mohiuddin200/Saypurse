@@ -8,7 +8,9 @@
     <application
         android:name=".KoriApp"
         android:allowBackup="false"
-        android:label="Kori"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="Saypurse"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
             android:name=".MainActivity"
@@ -33,7 +35,7 @@
         <receiver
             android:name=".capture.MicWidget"
             android:exported="false"
-            android:label="Tell Kori">
+            android:label="Tell Saypurse">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

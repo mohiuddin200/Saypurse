@@ -30,7 +30,7 @@ object AppLock {
         )
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle("Unlock Kori")
+                .setTitle("Unlock Saypurse")
                 .setSubtitle("Your khata stays private")
                 .setAllowedAuthenticators(authenticators)
                 .build(),
