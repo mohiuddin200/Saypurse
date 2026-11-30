@@ -238,7 +238,7 @@ class QuickCaptureActivity : ComponentActivity() {
                     }
                 }
             }
-            m.type in setOf("answer", "action", "correction") -> {
+            m.type in setOf("answer", "action", "correction", "trip_draft", "trip_start") -> {
                 Text("That needs Saypurse open.", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.size(12.dp))
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {

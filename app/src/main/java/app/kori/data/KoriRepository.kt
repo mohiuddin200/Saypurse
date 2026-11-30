@@ -12,6 +12,8 @@ import app.kori.core.AgentReply
 import app.kori.core.ApiException
 import app.kori.core.DraftEntry
 import app.kori.core.FallbackTranscriber
+import app.kori.core.GEMINI_MODEL
+import app.kori.core.GEMINI_OPENAI_URL
 import app.kori.core.GeminiTranscriber
 import app.kori.core.GroqTranscriber
 import app.kori.core.Direction
@@ -24,6 +26,19 @@ import app.kori.core.STARTER_CATEGORIES
 import app.kori.core.STARTER_SOURCES
 import app.kori.core.Transcriber
 import app.kori.core.Turn
+import app.kori.core.ME
+import app.kori.core.MemberBalance
+import app.kori.core.Transfer
+import app.kori.core.TripExpense
+import app.kori.core.TripInfo
+import app.kori.core.TripItem
+import app.kori.core.TripStart
+import app.kori.core.settleUp
+import app.kori.core.shareOf
+import app.kori.core.shares
+import app.kori.core.tripBalances
+import app.kori.core.tripTotal
+import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.Flow
@@ -33,6 +48,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
@@ -44,6 +60,8 @@ class KoriRepository(private val db: KoriDb, val settings: Settings) {
     private val lock = Mutex()
     private val draftJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val draftSerializer = ListSerializer(DraftEntry.serializer())
+    private val tripItems = ListSerializer(TripItem.serializer())
+    private val names = ListSerializer(String.serializer())
 
     val messages = dao.messages()
 
@@ -70,6 +88,23 @@ class KoriRepository(private val db: KoriDb, val settings: Settings) {
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy
 
+    /**
+     * Delete all data: every Entry, Person, Trip and the whole Conversation go, and the starter
+     * Categories and Sources come back. The Owner's name, API keys and Backup files stay.
+     */
+    suspend fun deleteAll() = withContext(Dispatchers.IO) {
+        lock.withLock {
+            dao.pending().mapNotNull { it.audioPath }.forEach { File(it).delete() }
+            dao.replaceAll(
+                labels = STARTER_CATEGORIES.mapIndexed { i, n -> LabelRow("expense", n, i) } +
+                    STARTER_SOURCES.mapIndexed { i, n -> LabelRow("income", n, i) },
+                people = emptyList(), aliases = emptyList(), entries = emptyList(),
+                trips = emptyList(), tripExpenses = emptyList(),
+            )
+            settings.activeTripId = 0
+        }
+    }
+
     suspend fun seedLabels() {
         if (dao.labelsNow("expense").isEmpty()) {
             dao.insertLabels(STARTER_CATEGORIES.mapIndexed { i, n -> LabelRow("expense", n, i) })
@@ -87,17 +122,38 @@ class KoriRepository(private val db: KoriDb, val settings: Settings) {
         return id
     }
 
-    /** Returns the Owner message's id; by the time this returns it has been handled, unless offline. */
-    suspend fun sendVoice(wav: File): Long {
-        val id = dao.insert(MessageRow(fromOwner = true, text = "", type = "voice", state = "pending", audioPath = wav.path))
+    /**
+     * Returns the Owner message's id; by the time this returns it has been handled, unless offline.
+     * With [review], it stops once the words are heard (state "review") so the Owner can fix them first.
+     */
+    suspend fun sendVoice(wav: File, review: Boolean = false): Long {
+        val id = dao.insert(
+            MessageRow(fromOwner = true, text = "", type = "voice", state = "pending", audioPath = wav.path, review = review),
+        )
         processPending()
         return id
+    }
+
+    /** The Owner checked (and maybe fixed) what was heard: now it goes to the Agent. */
+    suspend fun sendReviewed(messageId: Long, text: String) {
+        if (text.isBlank()) {
+            dao.moveState(messageId, "review", "discarded")
+            return
+        }
+        // Moved to now, so it sits after anything said while it waited. Only the first Send (or the timer) counts.
+        if (dao.releaseReview(messageId, text.trim(), System.currentTimeMillis()) == 1) processPending()
+    }
+
+    suspend fun discardReview(messageId: Long) {
+        dao.moveState(messageId, "review", "discarded")
     }
 
     /** For Quick Capture: what the Owner's message became, and Kori's reply to it (null while still Pending). */
     suspend fun exchange(ownerId: Long): Pair<MessageRow, MessageRow?>? {
         val owner = dao.message(ownerId) ?: return null
-        val reply = dao.lastMessages(10).filter { !it.fromOwner && it.id > ownerId }.minByOrNull { it.id }
+        val replies = dao.lastMessages(10).filter { !it.fromOwner && it.id > ownerId }
+        // One Utterance can give a Draft and a Trip Draft; Quick Capture can't show a Trip Draft, so say so.
+        val reply = replies.firstOrNull { it.type in setOf("trip_draft", "trip_start") } ?: replies.minByOrNull { it.id }
         return owner to reply
     }
 
@@ -134,6 +190,10 @@ class KoriRepository(private val db: KoriDb, val settings: Settings) {
                     dao.insert(MessageRow(fromOwner = false, text = "I didn't hear anything. Try again?", type = "reply"))
                     return true
                 }
+                if (owner.review) {
+                    dao.update(owner.copy(state = "review"))
+                    return true
+                }
             }
             val reply = agent().handle(owner.text, context(before = owner))
             dao.update(owner.copy(state = "done"))
@@ -143,7 +203,8 @@ class KoriRepository(private val db: KoriDb, val settings: Settings) {
             return false
         } catch (e: ApiException) {
             dao.update(owner.copy(state = "done"))
-            dao.insert(MessageRow(fromOwner = false, text = explain(e), type = "error"))
+            val limit = settings.freeMode && e.isDailyLimit
+            dao.insert(MessageRow(fromOwner = false, text = explain(e), type = if (limit) "limit" else "error"))
             return true
         } catch (e: IllegalStateException) {
             dao.update(owner.copy(state = "done"))
@@ -174,30 +235,65 @@ class KoriRepository(private val db: KoriDb, val settings: Settings) {
             )
             return
         }
+        if (reply.type == ReplyType.TRIP_START) {
+            dao.insert(
+                MessageRow(
+                    fromOwner = false, text = reply.message, type = "trip_start", state = "open",
+                    draftJson = draftJson.encodeToString(TripStart.serializer(), reply.trip!!),
+                ),
+            )
+            return
+        }
+        if (reply.type == ReplyType.ACTION && reply.action?.op == "use_trip") {
+            val name = reply.action!!.person.trim()
+            val open = dao.tripsNow().filter { !it.closed }
+            val trip = open.firstOrNull { it.name.equals(name, true) } ?: open.firstOrNull { it.name.contains(name, true) }
+            val text = when {
+                name.equals("none", true) -> { setActiveTrip(null); "Back to your own spending." }
+                trip == null -> "There's no open trip called $name."
+                else -> { setActiveTrip(trip.id); "New spending now goes to ${trip.name}." }
+            }
+            dao.insert(MessageRow(fromOwner = false, text = text, type = "reply"))
+            return
+        }
+        if (reply.type == ReplyType.DRAFT) {
+            // A spoken fix replaces whatever was still open, before the new cards go in.
+            if (reply.replacesOpenDraft) dao.replaceOpenDrafts(keep = -1)
+            if (reply.entries.isNotEmpty()) {
+                dao.insert(
+                    MessageRow(
+                        fromOwner = false, text = reply.message, type = "draft", state = "open",
+                        draftJson = draftJson.encodeToString(draftSerializer, reply.entries),
+                    ),
+                )
+            }
+            if (reply.tripExpenses.isNotEmpty()) {
+                dao.insert(
+                    MessageRow(
+                        fromOwner = false, text = if (reply.entries.isEmpty()) reply.message else "", type = "trip_draft",
+                        state = "open", draftJson = draftJson.encodeToString(tripItems, reply.tripExpenses),
+                    ),
+                )
+            }
+            return
+        }
         val type = when (reply.type) {
-            ReplyType.DRAFT -> "draft"
             ReplyType.FOLLOW_UP -> "follow_up"
             ReplyType.ACTION -> "action"
             else -> "reply"
         }
         val action = reply.action
-        // A merge or rename waits for the Owner to confirm; showing a khata needs no confirmation.
+        // A merge or rename waits for the Owner to confirm; showing a khata or a Trip needs no confirmation.
         val state = when {
-            type == "draft" -> "open"
-            type == "action" && action?.op != "show_person" -> "open"
+            type == "action" && action?.op !in setOf("show_person", "show_trip") -> "open"
             else -> "done"
         }
-        val id = dao.insert(
+        dao.insert(
             MessageRow(
                 fromOwner = false, text = reply.message, type = type, state = state,
-                draftJson = when (type) {
-                    "draft" -> draftJson.encodeToString(draftSerializer, reply.entries)
-                    "action" -> draftJson.encodeToString(Action.serializer(), action!!)
-                    else -> null
-                },
+                draftJson = if (type == "action") draftJson.encodeToString(Action.serializer(), action!!) else null,
             ),
         )
-        if (type == "draft" && reply.replacesOpenDraft) dao.replaceOpenDrafts(keep = id)
     }
 
     private suspend fun context(before: MessageRow): AgentContext {
@@ -205,6 +301,7 @@ class KoriRepository(private val db: KoriDb, val settings: Settings) {
         val open = recent.lastOrNull { it.type == "draft" && it.state == "open" }
         val people = dao.people()
         val aliases = dao.aliases()
+        val openTrips = dao.tripsNow().filter { !it.closed }
         return AgentContext(
             today = LocalDate.now(),
             ownerName = settings.ownerName,
@@ -213,11 +310,22 @@ class KoriRepository(private val db: KoriDb, val settings: Settings) {
             people = people.map { it.name },
             aliases = aliases.groupBy({ a -> people.firstOrNull { it.id == a.personId }?.name ?: "" }, { it.alias })
                 .filterKeys { it.isNotEmpty() },
-            recentTurns = recent.filter { it.text.isNotBlank() }.takeLast(10).map { Turn(it.fromOwner, it.text) },
+            // Words the Owner threw away, or hasn't sent yet, were never said to the Agent.
+            recentTurns = recent.filter { it.text.isNotBlank() && it.state !in setOf("review", "discarded") }
+                .takeLast(10).map { Turn(it.fromOwner, it.text) },
             openDraft = open?.draftJson?.let { draftJson.decodeFromString(draftSerializer, it) },
             savedEntries = dao.recentEntries(40).map { it.toSaved() },
+            trips = openTrips.map { TripInfo(it.name, membersOf(it).filter { m -> m != ME }) },
+            activeTrip = openTrips.firstOrNull { it.id == activeTripId.value }?.name,
         )
     }
+
+    fun tripItemsOf(m: MessageRow): List<TripItem> =
+        if (m.type != "trip_draft") emptyList()
+        else m.draftJson?.let { draftJson.decodeFromString(tripItems, it) } ?: emptyList()
+
+    fun tripStartOf(m: MessageRow): TripStart? =
+        if (m.type != "trip_start") null else m.draftJson?.let { draftJson.decodeFromString(TripStart.serializer(), it) }
 
     fun draftOf(m: MessageRow): List<DraftEntry> =
         if (m.type != "draft") emptyList()
@@ -363,7 +471,208 @@ class KoriRepository(private val db: KoriDb, val settings: Settings) {
         dao.trimMessages(before = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000)
     }
 
-    private fun agent() = Agent(ModelConfig(settings.deepseekKey, settings.baseUrl, settings.model))
+    // ---------------- Trips ----------------
+
+    private val _activeTripId = MutableStateFlow(settings.activeTripId.takeIf { it != 0L })
+    /** The Trip new spending goes to, or null for the Owner's own. */
+    val activeTripId: StateFlow<Long?> = _activeTripId
+
+    fun setActiveTrip(id: Long?) {
+        settings.activeTripId = id ?: 0
+        _activeTripId.value = id
+    }
+
+    fun membersOf(t: TripRow): List<String> = draftJson.decodeFromString(names, t.membersJson)
+
+    private fun TripExpenseRow.toCore() = TripExpense(id, amount, date, note, payer, draftJson.decodeFromString(names, splitJson), payment)
+
+    /** Every Trip with its Members and expenses, open ones first. */
+    val trips: Flow<List<TripView>> = combine(dao.trips(), dao.tripExpenses()) { trips, xs ->
+        val byTrip = xs.groupBy { it.tripId }
+        trips.map { t -> TripView(t, membersOf(t), byTrip[t.id].orEmpty().map { it.toCore() }) }
+    }
+
+    suspend fun createTrip(name: String, others: List<String>): Long {
+        val id = dao.insertTrip(
+            TripRow(name = name.trim(), membersJson = draftJson.encodeToString(names, listOf(ME) + others), startDate = LocalDate.now().toString()),
+        )
+        setActiveTrip(id)
+        return id
+    }
+
+    /** The Owner confirmed a spoken "start a trip": it is created and new spending goes to it. */
+    suspend fun confirmTripStart(messageId: Long) {
+        val m = dao.message(messageId) ?: return
+        val t = tripStartOf(m) ?: return
+        if (m.state != "open") return
+        val id = dao.startTrip(
+            m, TripRow(name = t.name, membersJson = draftJson.encodeToString(names, listOf(ME) + t.members), startDate = LocalDate.now().toString()),
+        ) ?: return
+        setActiveTrip(id)
+    }
+
+    /** The Owner changed a proposed Trip before confirming it. */
+    suspend fun editTripStart(messageId: Long, t: TripStart) {
+        val m = dao.message(messageId) ?: return
+        dao.update(m.copy(draftJson = draftJson.encodeToString(TripStart.serializer(), t)))
+    }
+
+    suspend fun editTripDraft(messageId: Long, items: List<TripItem>) {
+        val m = dao.message(messageId) ?: return
+        dao.update(m.copy(draftJson = draftJson.encodeToString(tripItems, items)))
+    }
+
+    /** Saves approved Trip Expenses. Returns a problem to show, or null. */
+    suspend fun approveTripDraft(messageId: Long): String? {
+        val m = dao.message(messageId) ?: return null
+        if (m.state != "open") return null
+        val trips = dao.tripsNow()
+        val rows = tripItemsOf(m).map { item ->
+            val trip = trips.firstOrNull { it.name == item.trip && !it.closed }
+                ?: return "${item.trip} isn't open any more. Reopen it from Trips first."
+            TripExpenseRow(
+                tripId = trip.id, amount = item.amount, date = item.date, note = item.note, payer = item.paidBy ?: ME,
+                splitJson = draftJson.encodeToString(names, item.split), payment = item.to != null, messageId = m.id,
+            )
+        }
+        dao.saveTripDraft(m, rows)
+        return null
+    }
+
+    suspend fun saveTripExpense(tripId: Long, x: TripExpense) {
+        val row = TripExpenseRow(
+            id = x.id, tripId = tripId, amount = x.amount, date = x.date, note = x.note, payer = x.payer,
+            splitJson = draftJson.encodeToString(names, x.split), payment = x.payment,
+        )
+        if (x.id == 0L) dao.insertTripExpenses(listOf(row)) else {
+            val old = dao.allTripExpenses().firstOrNull { it.id == x.id }
+            dao.updateTripExpense(row.copy(messageId = old?.messageId, createdAt = old?.createdAt ?: row.createdAt))
+        }
+    }
+
+    suspend fun deleteTripExpense(id: Long) = dao.deleteTripExpense(id)
+
+    /**
+     * Renames the Trip and its Members. [renames] maps old Member names to new ones (expenses follow);
+     * [removed] Members must not be on any expense; [added] join from now on.
+     */
+    suspend fun editTrip(tripId: Long, name: String, renames: Map<String, String>, added: List<String>, removed: List<String>): String? {
+        val t = dao.trip(tripId) ?: return null
+        val xs = dao.expensesOf(tripId)
+        val used = xs.flatMap { listOf(it.payer) + draftJson.decodeFromString(names, it.splitJson) }.toSet()
+        removed.firstOrNull { it in used }?.let { return "$it is on some expenses, so they can't leave the trip." }
+        val keep = membersOf(t).filter { it !in removed && it !in renames }.map { it.lowercase() }.toSet()
+        renames.values.firstOrNull { n -> n.trim().lowercase() in keep || app.kori.core.isOwnerWord(n, settings.ownerName) }
+            ?.let { return "${it.trim()} is already on this trip. Pick a different name." }
+        if (renames.values.map { it.trim().lowercase() }.toSet().size < renames.size) return "Two people can't have the same name."
+        val members = (membersOf(t).filter { it !in removed }.map { renames[it] ?: it } + added)
+            .map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+        if (members.size < 2) return "A trip needs at least one other person."
+        val r: (String) -> String = { renames[it] ?: it }
+        dao.updateTrip(t.copy(name = name.trim().ifEmpty { t.name }, membersJson = draftJson.encodeToString(names, members)))
+        if (renames.isNotEmpty()) {
+            dao.updateTripExpenses(xs.map { x ->
+                x.copy(payer = r(x.payer), splitJson = draftJson.encodeToString(names, draftJson.decodeFromString(names, x.splitJson).map(r)))
+            })
+        }
+        return null
+    }
+
+    /**
+     * Closes a Trip: the Owner's share becomes one "Trips" Expense per month, and whatever someone still owes the
+     * Owner (or the Owner owes them) after settling up goes on their khata. Returns how many khatas changed.
+     */
+    suspend fun closeTrip(tripId: Long): Int {
+        val t = dao.trip(tripId) ?: return 0
+        val view = TripView(t, membersOf(t), dao.expensesOf(tripId).map { it.toCore() })
+        val today = LocalDate.now().toString()
+        val note = "${t.name} trip"
+        val mine = view.expenses.filter { !it.payment }.groupBy { YearMonth.from(LocalDate.parse(it.date)) }
+            .mapNotNull { (_, xs) ->
+                val share = xs.sumOf { it.shares()[ME] ?: 0 }
+                if (share == 0L) null
+                else EntryRow(kind = "expense", amount = share, date = xs.maxOf { it.date }, label = "Trips", note = "$note, your share") to null
+            }
+        val khata = view.settle.filter { it.from == ME || it.to == ME }.map { tr ->
+            val person = if (tr.from == ME) tr.to else tr.from
+            // They owe the Owner = as if the Owner gave them the money; the Owner owes them = they gave it.
+            EntryRow(kind = "person", amount = tr.amount, date = today, direction = if (tr.to == ME) "gave" else "received", note = note) to person
+        }
+        dao.closeTrip(t, if (mine.isEmpty()) emptyList() else listOf(LabelRow("expense", "Trips", 100)), mine + khata)
+        if (activeTripId.value == tripId) setActiveTrip(null)
+        return khata.size
+    }
+
+    /** A khata payment made after a Trip was closed, and the Trip Payment it becomes if the Trip is reopened. */
+    data class LaterPayment(val entry: EntryWithPerson, val asTrip: TripExpense?)
+
+    /**
+     * Payments the Owner put on Members' khatas after closing [tripId] ("Tania paid me 2000"). Reopening moves them
+     * into the Trip, so they still count against what the Trip says each one owes. [LaterPayment.asTrip] is null for
+     * one that can't move (a Write-off, or someone not on the Trip): it stays on the khata.
+     */
+    suspend fun laterPayments(tripId: Long): List<LaterPayment> {
+        val t = dao.trip(tripId) ?: return emptyList()
+        val tagged = dao.entriesOfTrip(tripId)
+        val people = tagged.mapNotNull { it.personId }.distinct()
+        if (people.isEmpty()) return emptyList()
+        val members = membersOf(t)
+        return dao.laterKhata(people, tagged.minOf { it.createdAt }).map { e ->
+            val member = app.kori.core.matchMember(e.personName, members)?.takeIf { it != ME }
+            val asTrip = when {
+                member == null -> null
+                e.entry.direction == "received" -> TripExpense(0, e.entry.amount, e.entry.date, e.entry.note.ifBlank { "Paid back" }, member, listOf(ME), payment = true)
+                e.entry.direction == "gave" -> TripExpense(0, e.entry.amount, e.entry.date, e.entry.note.ifBlank { "Paid back" }, ME, listOf(member), payment = true)
+                else -> null
+            }
+            LaterPayment(e, asTrip)
+        }
+    }
+
+    /** Reopens a closed Trip; [laterPayments] that can move go into it as Trip Payments. */
+    suspend fun reopenTrip(tripId: Long) {
+        val t = dao.trip(tripId) ?: return
+        dao.undoClose(t, movable(tripId), reopen = true)
+    }
+
+    private suspend fun movable(tripId: Long) = laterPayments(tripId).mapNotNull { p ->
+        p.asTrip?.let { x ->
+            p.entry.entry.id to TripExpenseRow(
+                tripId = tripId, amount = x.amount, date = x.date, note = x.note, payer = x.payer,
+                splitJson = draftJson.encodeToString(names, x.split), payment = true,
+            )
+        }
+    }
+
+    suspend fun deleteTrip(tripId: Long) {
+        // Take back what closing it added first, so no empty People or trip Entries are left behind.
+        dao.trip(tripId)?.let { dao.undoClose(it, emptyList(), reopen = false) }
+        dao.deleteTrip(tripId)
+        if (activeTripId.value == tripId) setActiveTrip(null)
+    }
+
+    // ---------------- Months ----------------
+
+    /** Every saved Entry in one month, newest first. */
+    fun month(ym: YearMonth): Flow<List<EntryWithPerson>> =
+        dao.entriesBetweenFlow(ym.atDay(1).toString(), ym.atEndOfMonth().toString())
+
+    /** The Owner changed a saved Entry by hand (Months). */
+    suspend fun editSaved(id: Long, e: DraftEntry) {
+        val old = dao.entry(id) ?: return
+        val labels = if (e.kind != Kind.PERSON && e.newLabel && e.label != null) listOf(LabelRow(e.kind.dbName, e.label!!, position = 100)) else emptyList()
+        dao.editEntry(
+            old.copy(kind = e.kind.dbName, amount = e.amount, date = e.date, label = e.label, direction = e.direction?.name?.lowercase(), note = e.note, personId = null),
+            e.person, labels,
+        )
+    }
+
+    suspend fun deleteSaved(id: Long) = dao.deleteEntries(listOf(id))
+
+    private fun agent() = Agent(
+        if (settings.freeMode) ModelConfig(settings.geminiKey, GEMINI_OPENAI_URL, GEMINI_MODEL)
+        else ModelConfig(settings.deepseekKey, settings.baseUrl, settings.model),
+    )
 
     private fun transcriber(): Transcriber {
         val chain = buildList {
@@ -377,7 +686,13 @@ class KoriRepository(private val db: KoriDb, val settings: Settings) {
     private fun explain(e: ApiException): String = when (e.code) {
         401, 403 -> "An API key was refused (${e.message}). Check your keys in Settings."
         402 -> "Your DeepSeek balance is empty. Top it up, then try again."
-        429 -> "Too many requests right now. Try again in a minute."
+        429 -> when {
+            !e.isDailyLimit -> "Too many requests right now. Try again in a minute."
+            settings.freeMode -> "That's all of today's free Gemini requests. They come back tomorrow, " +
+                "or add a DeepSeek key (it costs very little) to keep going without a daily limit."
+            else -> "Gemini's free daily limit for hearing your voice is used up. Type for now, " +
+                "or add a free Groq key in Settings as a backup for the mic."
+        }
         else -> "The AI service said: ${e.message}"
     }
 }
@@ -388,6 +703,20 @@ val Kind.dbName: String
         Kind.INCOME -> "income"
         Kind.PERSON -> "person"
     }
+
+/** One Trip with its Members ("You" first) and expenses, and the sums the screens and the image need. */
+data class TripView(val row: TripRow, val members: List<String>, val expenses: List<TripExpense>) {
+    val balances: List<MemberBalance> by lazy { tripBalances(members, expenses) }
+    val settle: List<Transfer> by lazy { settleUp(balances) }
+    val total: Long get() = tripTotal(expenses)
+    val myShare: Long get() = shareOf(ME, expenses)
+    val myNet: Long get() = balances.firstOrNull { it.name == ME }?.net ?: 0
+    /** First to last day with spending (or the start day). */
+    val days: Pair<String, String> get() {
+        val ds = (expenses.map { it.date } + row.startDate).sorted()
+        return ds.first() to ds.last()
+    }
+}
 
 /** One Person and their Ledger. */
 data class PersonLedger(val person: PersonRow, val ledger: Ledger)

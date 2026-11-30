@@ -50,7 +50,7 @@ class GeminiTranscriber(
             .build()
         val raw = http.newCall(req).execute().use { resp ->
             val text = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) throw ApiException(resp.code, apiError(text) ?: "HTTP ${resp.code}")
+            if (!resp.isSuccessful) throw ApiException(resp.code, apiError(text) ?: "HTTP ${resp.code}", text)
             text
         }
         val parts = json.parseToJsonElement(raw).jsonObject["candidates"]?.jsonArray?.firstOrNull()
@@ -86,7 +86,7 @@ class GroqTranscriber(
             .build()
         return http.newCall(req).execute().use { resp ->
             val text = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) throw ApiException(resp.code, apiError(text) ?: "HTTP ${resp.code}")
+            if (!resp.isSuccessful) throw ApiException(resp.code, apiError(text) ?: "HTTP ${resp.code}", text)
             json.parseToJsonElement(text).jsonObject["text"]?.jsonPrimitive?.content.orEmpty().trim()
         }
     }

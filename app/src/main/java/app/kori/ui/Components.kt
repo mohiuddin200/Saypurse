@@ -33,7 +33,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Luggage
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
@@ -198,6 +200,7 @@ fun KoriField(
     keyboardType: KeyboardType = KeyboardType.Text,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val c = Kori.colors
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -209,6 +212,7 @@ fun KoriField(
             placeholder = placeholder?.let { { Text(it, color = c.muted) } },
             prefix = prefix?.let { { Text(it, color = c.muted) } },
             leadingIcon = leading,
+            trailingIcon = trailing,
             isError = isError,
             singleLine = singleLine,
             maxLines = maxLines,
@@ -338,7 +342,7 @@ fun BottomAction(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-enum class Tab { CHAT, PEOPLE }
+enum class Tab { CHAT, MONTHS, TRIPS, PEOPLE }
 
 /**
  * Chat and People with the tab bar under them. The bar steps aside while the keyboard is up,
@@ -358,7 +362,9 @@ fun TabHost(tab: Tab, onTab: (Tab) -> Unit, content: @Composable () -> Unit) {
             Column(Modifier.fillMaxWidth().background(if (c.dark) Color(0xFF0E0F12) else c.surface).navigationBarsPadding()) {
                 HorizontalDivider(color = c.border)
                 Row(Modifier.fillMaxWidth().height(68.dp)) {
-                    TabItem("Chat", Icons.AutoMirrored.Outlined.Chat, tab == Tab.CHAT) { onTab(Tab.CHAT) }
+                    TabItem("Talk", Icons.Outlined.Mic, tab == Tab.CHAT) { onTab(Tab.CHAT) }
+                    TabItem("Months", Icons.Outlined.CalendarMonth, tab == Tab.MONTHS) { onTab(Tab.MONTHS) }
+                    TabItem("Trips", Icons.Outlined.Luggage, tab == Tab.TRIPS) { onTab(Tab.TRIPS) }
                     TabItem("People", Icons.Outlined.People, tab == Tab.PEOPLE) { onTab(Tab.PEOPLE) }
                 }
             }

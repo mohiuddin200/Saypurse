@@ -64,11 +64,49 @@ _Avoid_: Forgiveness, discount, cancel
 One spoken event that the owner paid for others too; it becomes an Expense for the owner's share plus a Person Transaction for each other Person's share.
 _Avoid_: Shared expense, bill split
 
+### Trips
+
+**Trip**:
+A group outing where the Owner keeps the books for everyone (e.g. "Cox's Bazar" with six friends). Spending is split equally; the friends never use Saypurse, they get the Trip Image.
+_Avoid_: Group, tour, event, shared ledger
+
+**Member**:
+Someone on a Trip, the Owner included. A Member is just a name on that Trip; they become a Person only if something is left to settle when the Trip closes.
+_Avoid_: Participant, friend
+
+**Trip Expense**:
+Money one Member paid for the Trip, split equally between the Members it was for ("everyone except Tania"). Shares are whole Taka; leftover Taka go one each to the first Members listed, so they always add up.
+_Avoid_: Shared expense (that is a Split)
+
+**Trip Payment**:
+Money one Member gave another during the Trip ("Tania gave me 1000"). It changes who owes whom but is not spending.
+_Avoid_: Repayment, transfer
+
+**Active Trip**:
+The Trip new spending goes to while the Owner talks. "Just for me" keeps one Utterance out of it.
+_Avoid_: Current trip, trip mode
+
+**Settle up**:
+The fewest payments that bring every Member's balance to zero.
+_Avoid_: Settlement, reconcile
+
+**Trip Image**:
+A shareable image of a Trip: the total, what each Member paid and owes, who pays whom, and every Trip Expense.
+_Avoid_: Statement (that is for one Person)
+
+**Closing a Trip**:
+The Owner's share becomes an Expense under "Trips", and what each Member still owes the Owner (or the Owner owes them) after Settle up goes on their khata as a Person Transaction. Reopening takes these back out.
+_Avoid_: Archive, finish
+
 ### Capture
 
 **Utterance**:
 One thing the owner says or types to the agent. One Utterance may produce several Entries.
 _Avoid_: Message, command, input
+
+**Review**:
+What the Owner said, as heard, waiting a moment before it goes to the Agent so a misheard word can be fixed. It sends itself after three seconds unless the Owner touches it.
+_Avoid_: Preview, confirm
 
 **Draft**:
 The Entries the agent proposes from an Utterance, shown for the owner to approve before anything is saved.

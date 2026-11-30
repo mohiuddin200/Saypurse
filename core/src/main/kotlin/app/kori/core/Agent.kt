@@ -2,6 +2,7 @@ package app.kori.core
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -23,8 +24,16 @@ data class ModelConfig(
     val model: String = "deepseek-chat",
 )
 
-/** The API answered but refused (bad key, no balance, …). Not worth retrying. */
-class ApiException(val code: Int, message: String) : Exception(message)
+/** Gemini's OpenAI-compatible address: the free way to run the Agent when there is no DeepSeek key. */
+const val GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+const val GEMINI_MODEL = "gemini-flash-lite-latest"
+
+/** The API answered but refused (bad key, no balance, …). Not worth retrying. [body] is the raw reply. */
+class ApiException(val code: Int, message: String, val body: String = "") : Exception(message) {
+    /** Gemini's free daily allowance is used up (a per-minute limit says "PerMinute" instead). */
+    val isDailyLimit: Boolean
+        get() = code == 429 && !body.contains("PerMinute")
+}
 
 // coerceInputValues: the model often sends null for fields it isn't using; treat that as "not set".
 internal val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true; coerceInputValues = true }
@@ -59,7 +68,7 @@ class Agent(private val config: ModelConfig) {
             .build()
         val raw = http.newCall(req).execute().use { resp ->
             val text = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) throw ApiException(resp.code, apiError(text) ?: "HTTP ${resp.code}")
+            if (!resp.isSuccessful) throw ApiException(resp.code, apiError(text) ?: "HTTP ${resp.code}", text)
             text
         }
         val content = json.parseToJsonElement(raw).jsonObject["choices"]!!.jsonArray[0]
@@ -110,24 +119,33 @@ fun resolveNames(reply: AgentReply, ctx: AgentContext): AgentReply {
 }
 
 internal fun apiError(body: String): String? = runCatching {
-    json.parseToJsonElement(body).jsonObject["error"]?.let { e ->
+    // Gemini's OpenAI-compatible address wraps the error in a list.
+    val root = json.parseToJsonElement(body).let { if (it is JsonArray) it.first() else it }
+    root.jsonObject["error"]?.let { e ->
         (e as? JsonObject)?.get("message")?.jsonPrimitive?.content ?: e.jsonPrimitive.content
     }
 }.getOrNull()
+
+/** The model sometimes writes "trip": "Sajek" at the top level; only a {name, members} object belongs there. */
+private fun withoutStrayTrip(content: String): String = runCatching {
+    val o = json.parseToJsonElement(content).jsonObject
+    if (o["trip"] is JsonObject || o["trip"] == null) content
+    else json.encodeToString(JsonObject.serializer(), JsonObject(o - "trip"))
+}.getOrDefault(content)
 
 /**
  * Parses the model's JSON and repairs what it safely can. Entries that still make no sense
  * are dropped; if none survive, the Owner gets a Follow-up instead of a broken Draft.
  */
 fun parseReply(content: String, ctx: AgentContext): AgentReply {
-    val parsed = runCatching { json.decodeFromString(AgentReply.serializer(), content) }
+    val parsed = runCatching { json.decodeFromString(AgentReply.serializer(), withoutStrayTrip(content)) }
         .getOrElse { return AgentReply(ReplyType.REPLY, "Sorry, I didn't get that. Could you say it again?") }
     val reply = resolveNames(parsed, ctx)
     return when (reply.type) {
         ReplyType.ACTION -> {
             val a = reply.action
             val ok = a != null && a.person.isNotBlank() && when (a.op) {
-                "show_person" -> true
+                "show_person", "use_trip", "show_trip" -> true
                 "merge_people", "rename_person" -> !a.into.isNullOrBlank()
                 else -> false
             }
@@ -148,9 +166,18 @@ fun parseReply(content: String, ctx: AgentContext): AgentReply {
         }
         ReplyType.DRAFT -> {
             val fixed = reply.entries.mapNotNull { fixEntry(it, ctx) }
-            if (fixed.isEmpty()) AgentReply(ReplyType.FOLLOW_UP, reply.message.ifBlank { "How much was it, and what for?" })
-            else only(reply, entries = fixed).copy(replacesOpenDraft = reply.replacesOpenDraft)
+            val trip = reply.tripExpenses.mapNotNull { fixTripItem(it, ctx) }
+            when {
+                // Never save half of what was said: if any trip line can't be placed, ask again.
+                trip.size < reply.tripExpenses.size ->
+                    AgentReply(ReplyType.FOLLOW_UP, "I couldn't match that to the trip. Who paid, and who was it for?")
+                fixed.isEmpty() && trip.isEmpty() ->
+                    AgentReply(ReplyType.FOLLOW_UP, reply.message.ifBlank { "How much was it, and what for?" })
+                else -> only(reply, entries = fixed, tripExpenses = trip).copy(replacesOpenDraft = reply.replacesOpenDraft)
+            }
         }
+        ReplyType.TRIP_START -> fixTripStart(reply.trip, ctx.ownerName)?.let { only(reply, trip = it) }
+            ?: AgentReply(ReplyType.FOLLOW_UP, "What's the trip called, and who's coming?")
         ReplyType.FOLLOW_UP, ReplyType.REPLY -> only(reply)
     }
 }
@@ -162,7 +189,38 @@ private fun only(
     action: Action? = null,
     query: Query? = null,
     changes: List<Change> = emptyList(),
-) = AgentReply(r.type, r.message, entries, false, action, query, changes)
+    trip: TripStart? = null,
+    tripExpenses: List<TripItem> = emptyList(),
+) = AgentReply(r.type, r.message, entries, false, action, query, changes, trip, tripExpenses)
+
+/**
+ * Repairs one proposed Trip Expense or Trip Payment against the open Trips: the Trip (named, or the active one),
+ * Members spelled as saved, the full split list, and a date that isn't in the future. Null when it can't be placed.
+ */
+fun fixTripItem(t: TripItem, ctx: AgentContext): TripItem? {
+    if (t.amount <= 0) return null
+    val named = t.trip?.trim()?.takeIf { it.isNotEmpty() }?.let { n ->
+        ctx.trips.firstOrNull { it.name.equals(n, true) }
+            ?: ctx.trips.firstOrNull { it.name.contains(n, true) || n.contains(it.name, true) }
+    }
+    // A Trip that was named but isn't open (closed, misheard) must not fall back to the active one.
+    if (!t.trip.isNullOrBlank() && named == null) return null
+    val trip = named ?: ctx.trips.firstOrNull { it.name == ctx.activeTrip } ?: return null
+    val members = listOf(ME) + trip.members
+    val payer = if (t.paidBy.isNullOrBlank()) ME else matchMember(t.paidBy, members, ctx.ownerName) ?: return null
+    val parsed = runCatching { LocalDate.parse(t.date) }.getOrNull() ?: ctx.today
+    val date = (if (parsed.isAfter(ctx.today)) ctx.today else parsed).toString()
+    if (!t.to.isNullOrBlank()) {
+        val to = matchMember(t.to, members, ctx.ownerName) ?: return null
+        if (to == payer) return null
+        return TripItem(trip.name, t.amount, date, t.note.trim(), payer, listOf(to), emptyList(), to)
+    }
+    val chosen = if (t.split.isEmpty()) members else t.split.map { matchMember(it, members, ctx.ownerName) ?: return null }
+    val out = t.except.mapNotNull { matchMember(it, members, ctx.ownerName) }.toSet()
+    val split = members.filter { it in chosen && it !in out }
+    if (split.isEmpty()) return null
+    return TripItem(trip.name, t.amount, date, t.note.trim(), payer, split, emptyList(), null)
+}
 
 /** Repairs one proposed Entry, or returns null when it makes no sense. */
 fun fixEntry(e: DraftEntry, ctx: AgentContext): DraftEntry? {
@@ -324,7 +382,27 @@ Today is $weekday, ${ctx.today}. Timezone Asia/Dhaka.
     (Fixes to the open Draft are rule 12, not corrections.)
     Never refuse or question a new Entry because a similar one is already saved: the Owner may pay or be paid
     the same amount twice. Recently saved Entries are only for Corrections.
-16. "message": one short friendly line in the Owner's language (Bangla script if they spoke Bangla,
+16. Trips. ${tripsLine(ctx)}
+    - "start a trip to Cox's Bazar with Rahim, Karim and Sumi", "Sajek trip shuru korlam Rafi ar Tanvir er sathe"
+      -> type "trip_start", "trip": {"name": "Cox's Bazar", "members": ["Rahim", "Karim", "Sumi"]}.
+      Never list the Owner as a member. Write names in English letters, capitalised.
+    - While a Trip is active, spending the Owner describes is a Trip expense in "trip_expenses", NOT in "entries",
+      unless the Owner says it is only theirs ("just for me", "personal", "amar nijer", "only mine"). Income and
+      money with someone not on the Trip stay normal "entries". One Utterance may give both.
+      Each Trip expense: {"trip": null for the active Trip or a Trip's name, "amount", "date", "note",
+      "paid_by": null when the Owner paid, else the member's name, "split": [] for everyone or the names it was for
+      (use "me" for the Owner), "except": names left out, "to": null}.
+      "dinner 3500" -> paid_by null, split []. "Rahim paid the hotel 12000" -> paid_by "Rahim".
+      "boat ride 1400, everyone except Tania" -> except ["Tania"]. "Karim and I had coffee 300" -> split ["me", "Karim"].
+      Only split equally; never work out shares yourself.
+    - Money between members during a Trip ("Tania gave me 1000", "I paid Rahim back 500", "Karim gave Sumi 200")
+      is a Trip payment: "paid_by" = who gave (null for the Owner), "to" = who got it ("me" for the Owner), no split.
+    - With no active Trip, a Trip expense needs the Trip named ("add 500 lunch to the Sajek trip").
+    - "switch to the Sajek trip" -> action {"op": "use_trip", "person": "Sajek"}; "stop the trip", "back to my own"
+      -> {"op": "use_trip", "person": "none"}. "show the trip", "who owes what on the trip"
+      -> {"op": "show_trip", "person": the Trip's name}.
+    - Never turn Trip shares into "person" entries: the app settles Trips itself.
+17. "message": one short friendly line in the Owner's language (Bangla script if they spoke Bangla,
     English if they spoke English) summarising what you understood or asking your question.
 
 ## Recent Conversation
@@ -338,7 +416,7 @@ ${savedList(ctx)}
 
 ## Output
 Reply with JSON only:
-{"type": "draft" | "follow_up" | "reply" | "action" | "query" | "correction",
+{"type": "draft" | "follow_up" | "reply" | "action" | "query" | "correction" | "trip_start",
  "message": "...",
  "replaces_open_draft": false,
  "entries": [{"kind": "expense|income|person", "amount": 0, "date": "YYYY-MM-DD",
@@ -346,6 +424,15 @@ Reply with JSON only:
               "direction": "gave|received|forgave or null", "note": "..."}],
  "action": null,
  "query": null,
- "changes": []}
+ "changes": [],
+ "trip": null,
+ "trip_expenses": []}
 """.trimIndent()
+}
+
+private fun tripsLine(ctx: AgentContext): String {
+    if (ctx.trips.isEmpty()) return "No Trips are open."
+    val list = ctx.trips.joinToString("; ") { "${it.name} (with ${it.members.joinToString()})" }
+    val active = ctx.activeTrip?.let { "The active Trip is $it." } ?: "No Trip is active: spending is the Owner's own."
+    return "Open Trips: $list. $active"
 }

@@ -38,6 +38,16 @@ import app.kori.ui.LockedScreen
 import app.kori.ui.SetupScreen
 import app.kori.ui.Tab
 import app.kori.ui.TabHost
+import app.kori.data.KoriRepository
+import app.kori.core.ME
+import app.kori.ui.taka
+import app.kori.ui.dayLabel
+import app.kori.ui.MonthsScreen
+import app.kori.ui.TripImage
+import app.kori.ui.TripScreen
+import app.kori.ui.TripsScreen
+import androidx.compose.runtime.remember
+import java.time.YearMonth
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -47,7 +57,7 @@ class MainActivity : FragmentActivity() {
     private val app get() = application as KoriApp
     private val repo get() = app.repo
 
-    private enum class Screen { SETUP, CONVERSATION, SETTINGS, PEOPLE, PERSON }
+    private enum class Screen { SETUP, CONVERSATION, SETTINGS, PEOPLE, PERSON, MONTHS, TRIPS, TRIP }
 
     private var screen by mutableStateOf(Screen.CONVERSATION)
     private var locked by mutableStateOf(false)
@@ -57,9 +67,16 @@ class MainActivity : FragmentActivity() {
     /** Which tab Back goes to from Settings. */
     private var settingsFrom by mutableStateOf(Screen.CONVERSATION)
     private var recordingSeconds by mutableStateOf<Int?>(null)
+    private var month by mutableStateOf(YearMonth.now())
+    private var tripId by mutableStateOf<Long?>(null)
+    /** Where Back goes from a Trip page. */
+    private var tripFrom by mutableStateOf(Screen.TRIPS)
     private val recorder = WavRecorder()
     private var recordingFile: File? = null
     private var ticker: Job? = null
+
+    /** A closed Trip's name and the khata payments that reopening it would move into it, waiting for OK. */
+    private var reopenAsk by mutableStateOf<Pair<String, List<KoriRepository.LaterPayment>>?>(null)
 
     /** A Backup the Owner picked, waiting for "Replace everything?" */
     private var restoreCandidate by mutableStateOf<BackupFile?>(null)
@@ -133,10 +150,47 @@ class MainActivity : FragmentActivity() {
         val offline by repo.offline.collectAsState()
         val knownNames by repo.knownNames.collectAsState(initial = emptySet())
         val people by repo.people.collectAsState(initial = emptyList())
+        val trips by repo.trips.collectAsState(initial = emptyList())
+        val activeTripId by repo.activeTripId.collectAsState()
+        val openTrips = trips.filter { !it.row.closed }
 
         if (locked) {
             LockedScreen { AppLock.prompt(this) { locked = false; app.lastSeenUnlocked = System.currentTimeMillis() } }
             return
+        }
+        reopenAsk?.let { (name, later) ->
+            val moving = later.filter { it.asTrip != null }
+            val staying = later.filter { it.asTrip == null }
+            AlertDialog(
+                onDismissRequest = { reopenAsk = null },
+                title = { Text("Reopen $name?") },
+                text = {
+                    Text(
+                        buildString {
+                            append("The trip's balances come off People again.")
+                            if (moving.isNotEmpty()) {
+                                append("\n\nThese were added on People after you closed it. They move into the trip as payments, so the split stays right:")
+                                moving.forEach { p ->
+                                    val x = p.asTrip!!
+                                    val line = if (x.payer == ME) "You paid ${x.split.first()}" else "${x.payer} paid you"
+                                    append("\n• $line ${taka(x.amount)}, ${dayLabel(x.date)}")
+                                }
+                            }
+                            if (staying.isNotEmpty()) {
+                                append("\n\n${staying.size} other ${if (staying.size == 1) "entry stays" else "entries stay"} on People as ${if (staying.size == 1) "it is" else "they are"}.")
+                            }
+                        },
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val id = tripId
+                        reopenAsk = null
+                        if (id != null) app.scope.launch { repo.reopenTrip(id) }
+                    }) { Text("Reopen") }
+                },
+                dismissButton = { TextButton(onClick = { reopenAsk = null }) { Text("Cancel") } },
+            )
         }
         restoreCandidate?.let { b ->
             AlertDialog(
@@ -153,6 +207,7 @@ class MainActivity : FragmentActivity() {
                         restoreCandidate = null
                         lifecycleScope.launch {
                             app.backups.restore(b)
+                            repo.setActiveTrip(null)
                             Toast.makeText(this@MainActivity, "Restored ${b.summary()}", Toast.LENGTH_LONG).show()
                             if (repo.settings.isSetUp) screen = Screen.CONVERSATION
                         }
@@ -182,6 +237,13 @@ class MainActivity : FragmentActivity() {
                     },
                     onBackupNow = { backupNow() },
                     onRestore = { pickBackup.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
+                    onDeleteAll = {
+                        lifecycleScope.launch {
+                            repo.deleteAll()
+                            Toast.makeText(this@MainActivity, "All data deleted", Toast.LENGTH_SHORT).show()
+                            screen = if (repo.settings.isSetUp) Screen.CONVERSATION else Screen.SETUP
+                        }
+                    },
                     onBack = { screen = settingsFrom },
                 )
             }
@@ -230,21 +292,93 @@ class MainActivity : FragmentActivity() {
                     )
                 }
             }
+            Screen.MONTHS -> {
+                BackHandler { screen = Screen.CONVERSATION }
+                val entries by remember(month) { repo.month(month) }.collectAsState(initial = emptyList())
+                TabHost(Tab.MONTHS, ::openTab) {
+                    MonthsScreen(
+                        month = month,
+                        entries = entries,
+                        openTrips = openTrips,
+                        categories = categories.map { it.name },
+                        sources = sources.map { it.name },
+                        onMonth = { month = it },
+                        onEdit = { id, e -> app.scope.launch { repo.editSaved(id, e) } },
+                        onDelete = { id -> app.scope.launch { repo.deleteSaved(id) } },
+                        onOpenTrip = { id -> tripId = id; tripFrom = Screen.MONTHS; screen = Screen.TRIP },
+                        onAsk = { screen = Screen.CONVERSATION; if (recordingSeconds == null) startRecordingWithPermission() },
+                        openSettings = { settingsFrom = Screen.MONTHS; screen = Screen.SETTINGS },
+                    )
+                }
+            }
+            Screen.TRIPS -> {
+                BackHandler { screen = Screen.CONVERSATION }
+                TabHost(Tab.TRIPS, ::openTab) {
+                    TripsScreen(
+                        trips = trips,
+                        activeId = activeTripId,
+                        open = { id -> tripId = id; tripFrom = Screen.TRIPS; screen = Screen.TRIP },
+                        newTrip = { name, others ->
+                            lifecycleScope.launch {
+                                tripId = repo.createTrip(name, others); tripFrom = Screen.TRIPS; screen = Screen.TRIP
+                            }
+                        },
+                        openSettings = { settingsFrom = Screen.TRIPS; screen = Screen.SETTINGS },
+                    )
+                }
+            }
+            Screen.TRIP -> {
+                val v = trips.firstOrNull { it.row.id == tripId }
+                BackHandler { screen = tripFrom }
+                if (v == null) {
+                    // Just created, or deleted: give the list a moment to catch up before going back.
+                    LaunchedEffect(trips) { delay(600); screen = tripFrom }
+                } else {
+                    TripScreen(
+                        v = v,
+                        active = v.row.id == activeTripId,
+                        onBack = { screen = tripFrom },
+                        onUse = { on -> repo.setActiveTrip(if (on) v.row.id else null) },
+                        onShare = { Statement.shareImage(this, TripImage.render(v, repo.settings.ownerName), v.row.name, "Send the ${v.row.name} split") },
+                        onClose = {
+                            app.scope.launch {
+                                val n = repo.closeTrip(v.row.id)
+                                toast(if (n == 0) "Closed. Your share is in your spending." else "Closed. $n ${if (n == 1) "balance" else "balances"} moved to People.")
+                            }
+                        },
+                        onReopen = {
+                            lifecycleScope.launch {
+                                val later = repo.laterPayments(v.row.id)
+                                if (later.isEmpty()) repo.reopenTrip(v.row.id) else reopenAsk = v.row.name to later.also { tripId = v.row.id }
+                            }
+                        },
+                        onDelete = { screen = tripFrom; app.scope.launch { repo.deleteTrip(v.row.id) } },
+                        onSaveExpense = { x -> app.scope.launch { repo.saveTripExpense(v.row.id, x) } },
+                        onDeleteExpense = { id -> app.scope.launch { repo.deleteTripExpense(id) } },
+                        onEdit = { n, r, a, d -> app.scope.launch { repo.editTrip(v.row.id, n, r, a, d)?.let { toast(it) } } },
+                    )
+                }
+            }
             Screen.CONVERSATION -> TabHost(Tab.CHAT, ::openTab) { ConversationScreen(
                 ConversationState(
                     messages = messages,
                     busy = busy,
                     offline = offline,
                     recordingSeconds = recordingSeconds,
+                    micLevel = { recorder.level },
                     categories = categories.map { it.name },
                     sources = sources.map { it.name },
                     draftOf = repo::draftOf,
                     actionOf = repo::actionOf,
                     answerOf = repo::answerOf,
                     changesOf = repo::changesOf,
+                    tripItemsOf = repo::tripItemsOf,
+                    tripStartOf = repo::tripStartOf,
                     loadTargets = { changes -> repo.entriesFor(changes) },
                     knownNames = knownNames,
                     peopleNames = people.map { it.person.name },
+                    openTrips = openTrips,
+                    activeTripId = activeTripId,
                 ),
                 ConversationActions(
                     send = { t -> app.scope.launch { repo.sendText(t) } },
@@ -257,14 +391,33 @@ class MainActivity : FragmentActivity() {
                     confirmAction = { id -> app.scope.launch { repo.confirmAction(id) } },
                     approveCorrection = { id -> app.scope.launch { repo.approveCorrection(id) } },
                     openPerson = { name -> openPerson(name) },
+                    sendReviewed = { id, text -> app.scope.launch { repo.sendReviewed(id, text) } },
+                    discardReview = { id -> app.scope.launch { repo.discardReview(id) } },
+                    confirmTripStart = { id -> app.scope.launch { repo.confirmTripStart(id) } },
+                    editTripStart = { id, t -> app.scope.launch { repo.editTripStart(id, t) } },
+                    approveTripDraft = { id -> app.scope.launch { repo.approveTripDraft(id)?.let { toast(it) } } },
+                    editTripDraft = { id, items -> app.scope.launch { repo.editTripDraft(id, items) } },
+                    useTrip = { id -> repo.setActiveTrip(id) },
+                    openTrip = { name ->
+                        val t = trips.firstOrNull { it.row.name.equals(name, true) }
+                            ?: trips.firstOrNull { it.row.name.contains(name, true) || name.contains(it.row.name, true) }
+                        if (t == null) toast("No trip called $name.") else { tripId = t.row.id; tripFrom = Screen.CONVERSATION; screen = Screen.TRIP }
+                    },
                 ),
             ) }
         }
     }
 
     private fun openTab(t: Tab) {
-        screen = if (t == Tab.PEOPLE) Screen.PEOPLE else Screen.CONVERSATION
+        screen = when (t) {
+            Tab.CHAT -> Screen.CONVERSATION
+            Tab.MONTHS -> Screen.MONTHS
+            Tab.TRIPS -> Screen.TRIPS
+            Tab.PEOPLE -> Screen.PEOPLE
+        }
     }
+
+    private fun toast(text: String) = runOnUiThread { Toast.makeText(this, text, Toast.LENGTH_LONG).show() }
 
     private suspend fun resolveName(messageId: Long, heard: String, existing: String?) {
         val m = repo.messageById(messageId) ?: return
@@ -323,7 +476,8 @@ class MainActivity : FragmentActivity() {
             file.delete() // an accidental tap
             return
         }
-        app.scope.launch { repo.sendVoice(file) }
+        // The words come back for a look first (state "review"), so a misheard name can be fixed before sending.
+        app.scope.launch { repo.sendVoice(file, review = true) }
     }
 
     private companion object {

@@ -141,13 +141,17 @@ fun readSecret(name: String): String? =
         ?.substringAfter("=")?.trim()?.takeIf { it.isNotEmpty() }
 
 fun main(args: Array<String>) {
-    val key = readSecret("DEEPSEEK_API_KEY") ?: run {
-        System.err.println("DEEPSEEK_API_KEY missing from secrets.env"); exitProcess(2)
+    // -Pgemini runs the free mode: Gemini Flash-Lite through its OpenAI-compatible address.
+    val gemini = System.getenv("KORI_AGENT") == "gemini"
+    val keyName = if (gemini) "GEMINI_API_KEY" else "DEEPSEEK_API_KEY"
+    val key = readSecret(keyName) ?: run {
+        System.err.println("$keyName missing from secrets.env"); exitProcess(2)
     }
-    val agent = Agent(ModelConfig(key))
+    val agent = Agent(if (gemini) ModelConfig(key, GEMINI_OPENAI_URL, GEMINI_MODEL) else ModelConfig(key))
     val only = args.firstOrNull()?.toIntOrNull()
     val cases = loadGolden().filter { only == null || it.id == only }
-    val gate = Semaphore(8)
+    // The free tier allows about 15 requests a minute, so Gemini goes one at a time.
+    val gate = Semaphore(if (gemini) 1 else 8)
 
     val results = runBlocking(Dispatchers.IO) {
         cases.map { case ->
@@ -161,6 +165,7 @@ fun main(args: Array<String>) {
                         recentTurns = case.turns.map { Turn(it.owner, it.text) }, openDraft = case.open,
                     )
                     val got = runCatching { agent.handle(case.say, ctx) }
+                    if (gemini) Thread.sleep(4_500)
                     case to got
                 }
             }

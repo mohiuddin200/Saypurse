@@ -11,7 +11,7 @@ import java.time.LocalDate
 @Serializable
 data class BackupFile(
     val app: String = "kori",
-    val version: Int = 1,
+    val version: Int = VERSION,
     /** ISO date-time */
     val exportedAt: String,
     val owner: String,
@@ -20,6 +20,8 @@ data class BackupFile(
     val people: List<Person>,
     val aliases: List<Alias>,
     val entries: List<Entry>,
+    /** Added in version 2; older backups have none. */
+    val trips: List<Trip> = emptyList(),
 ) {
     @Serializable
     data class Person(val id: Long, val name: String)
@@ -40,10 +42,36 @@ data class BackupFile(
         val direction: String? = null,
         val note: String = "",
         val createdAt: Long,
+        /** Set on the Entries a closed Trip created. */
+        val tripId: Long? = null,
+    )
+
+    @Serializable
+    data class Trip(
+        val id: Long,
+        val name: String,
+        /** Including "You" for the Owner. */
+        val members: List<String>,
+        val startDate: String,
+        val closed: Boolean,
+        val createdAt: Long,
+        val expenses: List<TripExpense>,
+    )
+
+    @Serializable
+    data class TripExpense(
+        val id: Long,
+        val amount: Long,
+        val date: String,
+        val note: String = "",
+        val payer: String,
+        val split: List<String>,
+        val payment: Boolean = false,
+        val createdAt: Long,
     )
 
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
     }
 }
 
@@ -72,6 +100,15 @@ fun decodeBackup(text: String): Result<BackupFile> = runCatching {
         if (e.kind == "person") {
             check(e.personId in personIds) { "Entry ${e.id} points at a missing person." }
             check(e.direction in setOf("gave", "received", "forgave")) { "Entry ${e.id} has no direction." }
+        }
+    }
+    check(b.trips.map { it.id }.toSet().size == b.trips.size) { "The backup lists the same trip twice." }
+    b.trips.forEach { t ->
+        check(t.name.isNotBlank() && t.members.isNotEmpty() && t.members.none { it.isBlank() }) { "Trip ${t.id} is missing its name or people." }
+        check(runCatching { LocalDate.parse(t.startDate) }.isSuccess) { "Trip ${t.name} has a bad date." }
+        t.expenses.forEach { x ->
+            check(x.amount > 0 && x.split.isNotEmpty() && x.payer.isNotBlank()) { "A trip expense in ${t.name} is broken." }
+            check(runCatching { LocalDate.parse(x.date) }.isSuccess) { "A trip expense in ${t.name} has a bad date." }
         }
     }
     b

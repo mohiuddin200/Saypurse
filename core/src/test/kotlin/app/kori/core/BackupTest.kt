@@ -36,6 +36,6 @@ class BackupTest {
     fun `rejects broken links and newer versions`() {
         val orphan = good.copy(entries = good.entries + BackupFile.Entry(12, "person", 5, "2026-11-30", personId = 9, direction = "gave", createdAt = 3))
         assertTrue(decodeBackup(encodeBackup(orphan)).exceptionOrNull()!!.message!!.contains("missing person"))
-        assertTrue(decodeBackup(encodeBackup(good.copy(version = 2))).exceptionOrNull()!!.message!!.contains("newer Saypurse"))
+        assertTrue(decodeBackup(encodeBackup(good.copy(version = 3))).exceptionOrNull()!!.message!!.contains("newer Saypurse"))
     }
 }

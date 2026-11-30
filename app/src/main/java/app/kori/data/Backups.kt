@@ -1,5 +1,8 @@
 package app.kori.data
 
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -29,6 +32,7 @@ class Backups(private val context: Context, private val db: KoriDb, private val 
 
     suspend fun snapshot(): BackupFile {
         val labels = dao.allLabels()
+        val expenses = dao.allTripExpenses()
         return BackupFile(
             exportedAt = LocalDateTime.now().withNano(0).toString(),
             owner = settings.ownerName,
@@ -37,10 +41,21 @@ class Backups(private val context: Context, private val db: KoriDb, private val 
             people = dao.people().map { BackupFile.Person(it.id, it.name) },
             aliases = dao.aliases().map { BackupFile.Alias(it.alias, it.personId) },
             entries = dao.allEntries().map {
-                BackupFile.Entry(it.id, it.kind, it.amount, it.date, it.label, it.personId, it.direction, it.note, it.createdAt)
+                BackupFile.Entry(it.id, it.kind, it.amount, it.date, it.label, it.personId, it.direction, it.note, it.createdAt, it.tripId)
+            },
+            trips = dao.tripsNow().map { t ->
+                BackupFile.Trip(
+                    t.id, t.name, list.decodeFromString(names, t.membersJson), t.startDate, t.closed, t.createdAt,
+                    expenses.filter { it.tripId == t.id }.map { x ->
+                        BackupFile.TripExpense(x.id, x.amount, x.date, x.note, x.payer, list.decodeFromString(names, x.splitJson), x.payment, x.createdAt)
+                    },
+                )
             },
         )
     }
+
+    private val list = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private val names = ListSerializer(String.serializer())
 
     /** Saves a Backup to Downloads/Kori and returns the file for sharing. [auto] marks weekly ones. */
     suspend fun write(auto: Boolean): File {
@@ -102,7 +117,13 @@ class Backups(private val context: Context, private val db: KoriDb, private val 
             people = b.people.map { PersonRow(it.id, it.name) },
             aliases = b.aliases.map { AliasRow(it.alias.lowercase().trim(), it.alias, it.personId) },
             entries = b.entries.map {
-                EntryRow(it.id, it.kind, it.amount, it.date, it.label, it.personId, it.direction, it.note, null, it.createdAt)
+                EntryRow(it.id, it.kind, it.amount, it.date, it.label, it.personId, it.direction, it.note, null, it.createdAt, it.tripId)
+            },
+            trips = b.trips.map { TripRow(it.id, it.name, list.encodeToString(names, it.members), it.startDate, it.closed, it.createdAt) },
+            tripExpenses = b.trips.flatMap { t ->
+                t.expenses.map { x ->
+                    TripExpenseRow(x.id, t.id, x.amount, x.date, x.note, x.payer, list.encodeToString(names, x.split), x.payment, null, x.createdAt)
+                }
             },
         )
         if (settings.ownerName.isBlank()) settings.ownerName = b.owner

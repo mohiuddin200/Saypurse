@@ -156,10 +156,13 @@ object Statement {
     }
 
     /** Saves the Statement and opens Android's share sheet. */
-    fun share(context: Context, bmp: Bitmap, person: String) {
+    fun share(context: Context, bmp: Bitmap, person: String) = shareImage(context, bmp, person, "Send $person's statement")
+
+    /** Saves [bmp] as a PNG named after [name] and opens Android's share sheet. Trip images use this too. */
+    fun shareImage(context: Context, bmp: Bitmap, name: String, title: String) {
         val dir = File(context.cacheDir, "statements").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
-        val safe = person.replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-').ifEmpty { "person" }
+        val safe = name.replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-').ifEmpty { "saypurse" }
         val file = File(dir, "kori-$safe-${LocalDate.now()}.png")
         file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
@@ -168,6 +171,6 @@ object Statement {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, "Send $person's statement"))
+        context.startActivity(Intent.createChooser(send, title))
     }
 }

@@ -48,6 +48,7 @@ fun SettingsScreen(
     lastBackup: String,
     onBackupNow: () -> Unit,
     onRestore: () -> Unit,
+    onDeleteAll: () -> Unit,
     onBack: () -> Unit,
 ) {
     val c = Kori.colors
@@ -66,6 +67,7 @@ fun SettingsScreen(
     var model by remember { mutableStateOf(settings.model) }
     var baseUrl by remember { mutableStateOf(settings.baseUrl) }
     var lock by remember { mutableStateOf(settings.appLock) }
+    var confirmDeleteAll by remember { mutableStateOf(false) }
 
     fun save() {
         settings.ownerName = name
@@ -110,11 +112,17 @@ fun SettingsScreen(
             }
 
             Section("AI keys") {
-                KeyField("DeepSeek API key", deepseek, "Understands what you say") { deepseek = it }
-                KeyField("Gemini API key", gemini, "Hears your voice (first choice)") { gemini = it }
-                KeyField("Groq API key", groq, "Hears your voice if Gemini is busy") { groq = it }
-                KoriField(model, { model = it }, label = "Model")
-                KoriField(baseUrl, { baseUrl = it }, label = "API address")
+                Text(
+                    if (deepseek.isBlank()) "Free mode: Gemini hears and understands you, up to its daily limit. " +
+                        "Add a DeepSeek key to remove the limit; it costs very little."
+                    else "DeepSeek understands what you say; Gemini (or Groq) hears your voice.",
+                    color = c.muted, fontSize = 14.sp, lineHeight = 20.sp,
+                )
+                KeyCard(KeyService.GEMINI, "Hears your voice. Without DeepSeek, it understands you too. Free, with a daily limit.", gemini, { gemini = it })
+                KeyCard(KeyService.DEEPSEEK, "Understands what you say, with no daily limit. Costs very little.", deepseek, { deepseek = it })
+                KeyCard(KeyService.GROQ, "Optional. A free backup for the mic when Gemini is busy.", groq, { groq = it })
+                KoriField(model, { model = it }, label = "DeepSeek model")
+                KoriField(baseUrl, { baseUrl = it }, label = "DeepSeek API address")
             }
 
             LabelEditor("Categories (for Expenses)", categories, { addLabel(Kind.EXPENSE, it) }, { askRemove(Kind.EXPENSE, it) })
@@ -141,10 +149,46 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FieldLabel("Start over")
+                KoriCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            "Deletes every entry, person, trip and the whole conversation from this phone. " +
+                                "Your name, API keys and backup files stay.",
+                            color = c.muted, fontSize = 13.sp, lineHeight = 18.sp,
+                        )
+                        SecondaryButton(
+                            "Delete all data", { confirmDeleteAll = true }, Modifier.fillMaxWidth(), height = 46.dp,
+                            color = c.negative, container = c.negativeSoft, borderColor = c.negativeSoft,
+                        )
+                    }
+                }
+            }
         }
         BottomAction {
             PrimaryButton("Save", { save(); onBack() }, Modifier.fillMaxWidth())
         }
+    }
+
+    if (confirmDeleteAll) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteAll = false },
+            title = { Text("Delete all data?") },
+            text = {
+                Text(
+                    "Every entry, person, trip and the whole conversation will be deleted from this phone. " +
+                        "This can't be undone. If you might want it back, tap Back up now first.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmDeleteAll = false; save(); onDeleteAll() }) {
+                    Text("Delete everything", color = c.negative, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDeleteAll = false }) { Text("Cancel", color = c.muted) } },
+        )
     }
 
     confirmRemove?.let { (k, l, n) ->

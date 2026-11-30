@@ -22,6 +22,7 @@ tasks.test { useJUnitPlatform() }
 // Runs the Utterance test set against the real DeepSeek API using keys from secrets.env.
 // ./gradlew :core:golden            (all cases)
 // ./gradlew :core:golden -Ponly=12  (one case)
+// ./gradlew :core:golden -Pgemini    (free mode: Gemini instead of DeepSeek)
 tasks.register<JavaExec>("golden") {
     group = "verification"
     description = "Run the Utterance test set against DeepSeek"
@@ -29,4 +30,5 @@ tasks.register<JavaExec>("golden") {
     mainClass.set("app.kori.core.GoldenRunnerKt")
     workingDir = rootDir
     args = listOfNotNull(project.findProperty("only")?.toString())
+    if (project.hasProperty("gemini")) environment("KORI_AGENT", "gemini")
 }

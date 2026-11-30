@@ -46,14 +46,22 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("app_lock", true)
         set(v) = prefs.edit().putBoolean("app_lock", v).apply()
 
+    /** The Trip new spending goes to; 0 when the Owner is just keeping their own. */
+    var activeTripId: Long
+        get() = prefs.getLong("active_trip_id", 0)
+        set(v) = prefs.edit().putLong("active_trip_id", v).apply()
+
     /** When the last Backup was written (epoch ms), 0 if never. */
     var lastBackupAt: Long
         get() = prefs.getLong("last_backup_at", 0)
         set(v) = prefs.edit().putLong("last_backup_at", v).apply()
 
+    /** No DeepSeek key: Gemini's free tier both hears and understands, within its daily limit. */
+    val freeMode: Boolean
+        get() = deepseekKey.isBlank()
+
     val isSetUp: Boolean
-        get() = ownerName.isNotBlank() && deepseekKey.isNotBlank() &&
-            (geminiKey.isNotBlank() || groqKey.isNotBlank())
+        get() = ownerName.isNotBlank() && if (freeMode) geminiKey.isNotBlank() else geminiKey.isNotBlank() || groqKey.isNotBlank()
 
     private fun secret(name: String): String {
         val stored = prefs.getString(name, null) ?: return ""

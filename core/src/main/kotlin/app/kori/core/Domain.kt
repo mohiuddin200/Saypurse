@@ -69,6 +69,9 @@ enum class ReplyType {
 
     /** A Correction: changes or removes saved Entries, see [Change]. Approved like a Draft. */
     @SerialName("correction") CORRECTION,
+
+    /** Starts a Trip, see [TripStart]. The Owner confirms it like a Draft. */
+    @SerialName("trip_start") TRIP_START,
 }
 
 /** Which saved Entries a Question is about. Empty lists mean "any". Dates are ISO and inclusive. */
@@ -99,9 +102,9 @@ data class SavedEntry(val id: Long, val entry: DraftEntry)
 /** Something the Owner asked for that isn't an Entry. */
 @Serializable
 data class Action(
-    /** "show_person", "merge_people" or "rename_person" */
+    /** "show_person", "merge_people", "rename_person", "use_trip" or "show_trip" */
     val op: String,
-    /** The Person to show, the one to merge away, or the one to rename. */
+    /** The Person to show, the one to merge away, or the one to rename; or the Trip ("none" for use_trip = no Trip). */
     val person: String,
     /** For merge: the Person to keep. For rename: the new name. */
     val into: String? = null,
@@ -118,6 +121,9 @@ data class AgentReply(
     val action: Action? = null,
     val query: Query? = null,
     val changes: List<Change> = emptyList(),
+    val trip: TripStart? = null,
+    /** Trip Expenses and Trip Payments; a Draft may hold these, [entries], or both. */
+    @SerialName("trip_expenses") val tripExpenses: List<TripItem> = emptyList(),
 )
 
 /** One earlier turn of the Conversation, given to the Agent as context. */
@@ -137,6 +143,10 @@ data class AgentContext(
     val openDraft: List<DraftEntry>? = null,
     /** The most recently saved Entries, newest first, so Corrections can point at them. */
     val savedEntries: List<SavedEntry> = emptyList(),
+    /** Trips still open. [TripInfo.members] are the others, not the Owner. */
+    val trips: List<TripInfo> = emptyList(),
+    /** The Trip new spending goes to, or null when the Owner is just keeping their own. */
+    val activeTrip: String? = null,
 )
 
 val STARTER_CATEGORIES = listOf(

@@ -16,6 +16,10 @@ class WavRecorder {
     private var record: AudioRecord? = null
     private var worker: Thread? = null
     @Volatile private var running = false
+
+    /** How loud the last moment was, 0..1, for the listening animation. */
+    @Volatile var level: Float = 0f
+        private set
     private val pcm = ByteArrayOutputStream()
 
     @SuppressLint("MissingPermission") // caller checks RECORD_AUDIO first
@@ -35,7 +39,10 @@ class WavRecorder {
             val buf = ByteArray(minBuf)
             while (running) {
                 val n = rec.read(buf, 0, buf.size)
-                if (n > 0) synchronized(pcm) { pcm.write(buf, 0, n) }
+                if (n > 0) {
+                    synchronized(pcm) { pcm.write(buf, 0, n) }
+                    level = rms(buf, n)
+                }
             }
         }
     }
@@ -43,6 +50,7 @@ class WavRecorder {
     /** Stops recording and writes [out]. Returns the length in seconds. */
     fun stop(out: File): Double {
         running = false
+        level = 0f
         worker?.join()
         record?.run { stop(); release() }
         record = null
@@ -53,6 +61,19 @@ class WavRecorder {
             os.write(data)
         }
         return data.size / (sampleRate * 2.0)
+    }
+
+    private fun rms(buf: ByteArray, n: Int): Float {
+        var sum = 0.0
+        var i = 0
+        while (i + 1 < n) {
+            val v = ((buf[i].toInt() and 0xff) or (buf[i + 1].toInt() shl 8)).toShort().toDouble()
+            sum += v * v
+            i += 2
+        }
+        val r = kotlin.math.sqrt(sum / (n / 2).coerceAtLeast(1)) / 32768.0
+        // Speech sits around 0.02–0.2; stretch that to fill the bars.
+        return (r * 6).coerceIn(0.0, 1.0).toFloat()
     }
 
     private fun wavHeader(dataLen: Int): ByteArray =
