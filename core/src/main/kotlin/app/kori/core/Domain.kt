@@ -41,6 +41,11 @@ data class DraftEntry(
     val direction: Direction? = null,
     val note: String = "",
     /**
+     * From the Agent only: the separate amounts one combined Entry is made of ("rickshaw 10, bus 30, Uber 800").
+     * The app adds them up into [amount] so the total is always exact, then clears this.
+     */
+    val parts: List<Long> = emptyList(),
+    /**
      * Set by the app, never the Agent: the name as the Agent heard it, when the Owner said it is an
      * existing Person ([person] then holds that Person's name). Saved as an Alias on approval.
      */

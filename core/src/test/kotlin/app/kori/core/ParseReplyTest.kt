@@ -21,6 +21,17 @@ class ParseReplyTest {
     }
 
     @Test
+    fun `a combined Entry's amount is the exact sum of its parts`() {
+        // The model wrote a wrong total; the parts win.
+        val r = parseReply(
+            """{"type":"draft","entries":[{"kind":"expense","parts":[10,20,30,800,50,10,20,35],"amount":965,
+                "date":"2026-11-30","label":"Transport","note":"home to university and back"}]}""", ctx,
+        )
+        assertEquals(975, r.entries.single().amount)
+        assertTrue(r.entries.single().parts.isEmpty())
+    }
+
+    @Test
     fun `marks unknown labels as new`() {
         val r = parseReply(
             """{"type":"draft","entries":[{"kind":"expense","amount":40,"date":"2026-11-30","label":"Snacks"}]}""", ctx,

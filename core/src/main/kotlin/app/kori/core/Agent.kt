@@ -223,7 +223,10 @@ fun fixTripItem(t: TripItem, ctx: AgentContext): TripItem? {
 }
 
 /** Repairs one proposed Entry, or returns null when it makes no sense. */
-fun fixEntry(e: DraftEntry, ctx: AgentContext): DraftEntry? {
+fun fixEntry(proposed: DraftEntry, ctx: AgentContext): DraftEntry? {
+    // A combined Entry: the app, not the model, adds up the parts.
+    val parts = proposed.parts.filter { it > 0 }
+    val e = if (parts.isNotEmpty()) proposed.copy(amount = parts.sum(), parts = emptyList()) else proposed.copy(parts = emptyList())
     if (e.amount <= 0) return null
     val parsed = runCatching { LocalDate.parse(e.date) }.getOrNull() ?: ctx.today
     val date = if (parsed.isAfter(ctx.today)) ctx.today else parsed
@@ -320,7 +323,16 @@ Today is $weekday, ${ctx.today}. Timezone Asia/Dhaka.
 ## Rules
 1. Amounts are whole Taka (৳, taka, tk, টাকা). Convert Bangla digits and number words:
    শো/শ = hundred, হাজার = thousand, দেড় = 1.5, আড়াই = 2.5, সাড়ে X = X + 0.5 (সাড়ে তিনশো = 350, দেড় হাজার = 1500).
-2. One Utterance can hold several Entries ("rice 200, oil 180, rickshaw 40" = three Entries).
+2. One Utterance can hold several Entries, but costs of the same kind go together: everything in one Utterance
+   with the same kind, Category (or Source, or Person and direction) and date is ONE Entry. Put each amount
+   said in "parts" (the app adds them up) and say what it covers in "note".
+   - A journey told step by step ("বাসা থেকে ইউনিভার্সিটি রিকশা 10, তারপর 20, বাসে 30, উবারে 800, তারপর 50,
+     আসার সময় 10, 20, 35") = ONE Transport Entry, "parts": [10, 20, 30, 800, 50, 10, 20, 35],
+     note "home to university and back: rickshaw, bus, Uber".
+   - "rice 200, oil 180, rickshaw home 40" = Groceries "parts": [200, 180] note "rice, oil"
+     + Transport "parts": [40] note "rickshaw home".
+   - Different Categories, Sources, People, directions or dates stay separate Entries.
+   - A single amount still goes in "parts" as a list of one.
 3. Split: "paid 600 for dinner with Rafi, he'll pay his half" = expense 300 (Owner's share)
    + person 300 gave Rafi. "split three ways with Rafi and Tanvir" = expense 200 + gave Rafi 200 + gave Tanvir 200.
 4. Family money (Ammu/Abbu/mother/father/Bhaiya/Apu sending money) is "income" with Source "Family"
@@ -350,7 +362,8 @@ Today is $weekday, ${ctx.today}. Timezone Asia/Dhaka.
     A different name stays different (Rafiq is not Rafi): keep it as said and still make the Draft; never ask about
     names, the app handles new People. Write names in English letters,
     capitalised. Drop honorifics like bhai/vai/apu/da from the name.
-11. "note": a few words in English describing the Entry (e.g. "rickshaw home to university").
+11. "note": a few words in English describing the Entry (e.g. "rickshaw home to university"); for a combined
+    Entry, name the things it covers ("rice, oil, onions").
 12. If there is an open Draft and the Owner corrects it ("no, 150", "that was yesterday", "make it transport"),
     return the whole corrected Draft with "replaces_open_draft": true.
 13. Requests about People are type "action" with "action": {"op", "person", "into"}:
@@ -419,7 +432,7 @@ Reply with JSON only:
 {"type": "draft" | "follow_up" | "reply" | "action" | "query" | "correction" | "trip_start",
  "message": "...",
  "replaces_open_draft": false,
- "entries": [{"kind": "expense|income|person", "amount": 0, "date": "YYYY-MM-DD",
+ "entries": [{"kind": "expense|income|person", "parts": [0], "amount": 0, "date": "YYYY-MM-DD",
               "label": "Category or Source, or null", "person": "name or null",
               "direction": "gave|received|forgave or null", "note": "..."}],
  "action": null,

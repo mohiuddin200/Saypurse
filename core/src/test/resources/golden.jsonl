@@ -2,8 +2,8 @@
 {"id": 2, "say": "Rafi ke 500 taka dilam", "type": "draft", "entries": [{"kind": "person", "amount": 500, "person": "Rafi", "direction": "gave"}]}
 {"id": 3, "say": "রাফিকে ৫০০ টাকা দিলাম", "type": "draft", "entries": [{"kind": "person", "amount": 500, "person": "Rafi", "direction": "gave"}]}
 {"id": 4, "say": "Rafi paid me back 300", "type": "draft", "entries": [{"kind": "person", "amount": 300, "person": "Rafi", "direction": "received"}]}
-{"id": 5, "say": "আজকে বাজারে চাল 200 তেল 180", "type": "draft", "entries": [{"kind": "expense", "amount": 200, "label": "Groceries"}, {"kind": "expense", "amount": 180, "label": "Groceries"}]}
-{"id": 6, "say": "rice 200, oil 180, rickshaw home 40", "type": "draft", "entries": [{"kind": "expense", "amount": 200, "label": "Groceries"}, {"kind": "expense", "amount": 180, "label": "Groceries"}, {"kind": "expense", "amount": 40, "label": "Transport"}]}
+{"id": 5, "say": "আজকে বাজারে চাল 200 তেল 180", "type": "draft", "entries": [{"kind": "expense", "amount": 380, "label": "Groceries"}]}
+{"id": 6, "say": "rice 200, oil 180, rickshaw home 40", "type": "draft", "entries": [{"kind": "expense", "amount": 380, "label": "Groceries"}, {"kind": "expense", "amount": 40, "label": "Transport"}]}
 {"id": 7, "say": "Spent 80 taka on rickshaw to university yesterday", "type": "draft", "entries": [{"kind": "expense", "amount": 80, "label": "Transport", "date": "2026-11-29"}]}
 {"id": 8, "say": "গতকাল Foodpanda থেকে বার্গার অর্ডার করেছি 450 টাকা", "type": "draft", "entries": [{"kind": "expense", "amount": 450, "label": "Food", "date": "2026-11-29"}]}
 {"id": 9, "say": "CNG ভাড়া দেড়শো টাকা", "type": "draft", "entries": [{"kind": "expense", "amount": 150, "label": "Transport"}]}
@@ -67,3 +67,5 @@
 {"id": 67, "say": "remove the dinner", "type": "correction", "changes": [{"id": 97, "delete": true}]}
 {"id": 68, "say": "Rafi er 300 ta asole 350 chilo", "type": "correction", "changes": [{"id": 99, "amount": 350}]}
 {"id": 69, "say": "delete the burger", "type": "follow_up|reply"}
+{"id": 70, "say": "আমার বাসা থেকে ইউনিভার্সিটিতে যেতে খরচ হচ্ছে 10 টাকা তারপরে খরচ হচ্ছে 20 টাকা তারপর বাসে খরচ হচ্ছে 30 টাকা তারপরে আবার উবারে খরচ হচ্ছে 800 টাকা তারপরে আবার খরচ হচ্ছে 50 টাকা আসার সময় খরচ হচ্ছে 10 টাকা তারপরে 20 টাকা তারপরে 35 টাকা", "type": "draft", "entries": [{"kind": "expense", "amount": 975, "label": "Transport"}]}
+{"id": 71, "say": "lunch 250, rickshaw 40, then CNG 120, coffee 180", "type": "draft", "entries": [{"kind": "expense", "amount": 430, "label": "Food"}, {"kind": "expense", "amount": 160, "label": "Transport"}]}
