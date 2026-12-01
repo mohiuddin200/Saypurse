@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saypurse Privacy Policy</title>
+<style>
+  :root { --bg: #ffffff; --text: #121416; --muted: #5b636c; --accent: #0b7f6f; --line: #e3e6e9; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #15171a; --text: #eceef0; --muted: #a3aab2; --accent: #33d1b8; --line: #2b3036; } }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 40px 16px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 32px 0 8px; }
+  p, li { color: var(--text); }
+  .muted { color: var(--muted); }
+  a { color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 15px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+<h1>Saypurse Privacy Policy</h1>
+<p class="muted">Effective 1 December 2026 · Applies to the Saypurse Android app (package <code>app.saypurse</code>)</p>
+
+<p>Saypurse is a personal money tracker you talk to. It has no server and no accounts: what you save lives on your phone. To understand what you say, the app sends your words to an AI service you choose, using your own API key. This page explains exactly what leaves the phone, where it goes, and what stays.</p>
+
+<h2>What stays on your phone</h2>
+<ul>
+  <li>Your Entries (expenses, income, money given and received), People, Trips, categories and settings are stored only in the app's private storage on your device.</li>
+  <li>Your API keys are stored in the app's private storage and are only ever sent to the service they belong to.</li>
+  <li>Voice recordings are kept only until they are turned into text, then deleted.</li>
+  <li>Backups are files written to your phone (the Downloads folder, or the app's own folder on Android 8 and 9). They go elsewhere only if you choose to share them.</li>
+</ul>
+
+<h2>What is sent, and to whom</h2>
+<p>Calls go straight from your phone to the service, with your key. There is no Saypurse server in between, and the developer never receives your data.</p>
+<table>
+  <tr><th>Service</th><th>When</th><th>What is sent</th></tr>
+  <tr><td>Google Gemini<br><span class="muted">generativelanguage.googleapis.com</span></td><td>When you speak, and (without a DeepSeek key) when you type or speak a message</td><td>The voice recording, to turn it into text. Your message text with the context listed below.</td></tr>
+  <tr><td>DeepSeek<br><span class="muted">api.deepseek.com, or an address you set</span></td><td>When you add a DeepSeek key</td><td>Your message text with the context listed below.</td></tr>
+  <tr><td>Groq<br><span class="muted">api.groq.com</span></td><td>Only if you add a Groq key, when Gemini is busy</td><td>The voice recording, to turn it into text.</td></tr>
+</table>
+<p>So the AI can file what you say correctly, each message also carries a small amount of context: today's date, the name you entered, your category and income-source names, the names of your People, the last few lines of the conversation, your most recent saved Entries (so you can correct them), and any open Trips. Your full history is never sent. When you ask a question, the app works out the totals on the phone.</p>
+<p>Each service handles this data under its own terms. On Google's <strong>free</strong> Gemini tier, Google may use what you send to improve its products. See the <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a>, the <a href="https://www.deepseek.com/en/privacy">DeepSeek privacy policy</a> and the <a href="https://groq.com/privacy-policy/">Groq privacy policy</a>.</p>
+
+<h2>Permissions</h2>
+<ul>
+  <li><strong>Microphone</strong>: to record what you say, only while you are telling Saypurse something.</li>
+  <li><strong>Internet</strong>: to reach the AI services above.</li>
+</ul>
+
+<h2>What Saypurse does not do</h2>
+<ul>
+  <li>No analytics, crash reporting, advertising or tracking SDKs.</li>
+  <li>No account, sign-in or cloud sync.</li>
+  <li>No selling or sharing of your data with anyone.</li>
+</ul>
+
+<h2>Deleting your data</h2>
+<p>Settings → <em>Delete all data</em> erases everything on the phone. Uninstalling the app does the same. Backup files you saved to Downloads stay until you delete them. For data already sent to an AI service, see that service's policy.</p>
+
+<h2>Children</h2>
+<p>Saypurse is not directed at children under 13.</p>
+
+<h2>Changes</h2>
+<p>If this policy changes, the new version will be posted on this page with a new effective date.</p>
+
+<h2>Contact</h2>
+<p>Questions or requests: open an issue at <a href="https://github.com/mohiuddin200/Saypurse/issues">github.com/mohiuddin200/Saypurse/issues</a>. Saypurse is open source, so you can also read exactly what it does in the code.</p>
+</main>
+</body>
+</html>

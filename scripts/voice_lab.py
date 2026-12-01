@@ -29,7 +29,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LAB = ROOT / "voice-lab"
-PHONE_DIR = "/sdcard/Android/data/app.kori/files/voice-lab"
+PHONE_DIR = "/sdcard/Android/data/app.saypurse/files/voice-lab"
 
 ENGINES = {
     # name: (key var, url, model)

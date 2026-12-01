@@ -12,7 +12,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.kori"
+        applicationId = "app.saypurse" // Store ID, permanent once on Play. The Kotlin package stays app.kori.
         minSdk = 26
         targetSdk = 36
         versionCode = 5

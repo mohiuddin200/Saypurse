@@ -123,7 +123,7 @@ flowchart LR
 - **The AI proposes; you decide.** The agent can only produce Drafts, Questions, Corrections and Follow-ups. Nothing is written until you approve it.
 - **Bring your own key.** Calls go straight from your phone to Google / DeepSeek / Groq with your own key. There's no middleman.
 
-> **Privacy note:** what you say is sent to the AI service you chose so it can be understood. On Gemini's **free** tier, Google may use that data to improve its products. Your saved entries, people and balances stay on the phone.
+> **Privacy note:** what you say is sent to the AI service you chose so it can be understood, along with a little context: your People's names, your categories and your most recent Entries. On Gemini's **free** tier, Google may use that data to improve its products. Everything you save is stored only on the phone. Full details in the [privacy policy](https://mohiuddin200.github.io/Saypurse/privacy.html).
 
 ## Build from source
 
@@ -148,7 +148,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 **Try it with demo data.** Debug builds include a demo loader that fills the app with made-up spending, people and a trip (this wipes whatever is in the debug app):
 
 ```bash
-adb shell am start -n app.kori/.DemoActivity
+adb shell am start -n app.saypurse/app.kori.DemoActivity
 ```
 
 ### Tests
