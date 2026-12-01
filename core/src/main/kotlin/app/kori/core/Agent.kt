@@ -17,7 +17,10 @@ import java.time.format.TextStyle
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-/** Settings for the chat model. DeepSeek by default; any OpenAI-compatible API works. */
+/**
+ * Which chat model runs the Agent: DeepSeek, or Gemini in free mode. The Owner only gives the key;
+ * any OpenAI-compatible API would work here, but that is a code change, not a setting.
+ */
 data class ModelConfig(
     val apiKey: String,
     val baseUrl: String = "https://api.deepseek.com",

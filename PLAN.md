@@ -36,7 +36,7 @@ No dashboard, no tabs, no charts. The widget and Quick Settings tile let you rec
 | Statement | Since last Settled by default; Balance large at top; your name in the header |
 | Backup | Automatic weekly file + "Back up now" to Drive; restore after confirm |
 | Conversation history | Last 30 days kept; Entries kept forever |
-| AI | Your DeepSeek key; settings for key, model (`deepseek-chat`), base URL |
+| AI | Your DeepSeek key; settings for key, model (`deepseek-chat`), base URL (model and URL later fixed in code) |
 | Speech | Gemini Flash-Lite, Groq Whisper as fallback (see "Voice input") |
 | Min Android | 8.0 (API 26) |
 

@@ -56,8 +56,6 @@ fun SettingsScreen(
     var deepseek by remember { mutableStateOf(settings.deepseekKey) }
     var gemini by remember { mutableStateOf(settings.geminiKey) }
     var groq by remember { mutableStateOf(settings.groqKey) }
-    var model by remember { mutableStateOf(settings.model) }
-    var baseUrl by remember { mutableStateOf(settings.baseUrl) }
     var lock by remember { mutableStateOf(settings.appLock) }
     var widgetTotals by remember { mutableStateOf(settings.widgetTotals) }
     val context = LocalContext.current
@@ -106,8 +104,6 @@ fun SettingsScreen(
         settings.deepseekKey = deepseek
         settings.geminiKey = gemini
         settings.groqKey = groq
-        settings.model = model.ifBlank { "deepseek-chat" }
-        settings.baseUrl = baseUrl.ifBlank { "https://api.deepseek.com" }
         settings.appLock = lock
         settings.widgetTotals = widgetTotals
         settings.reminderOn = reminderOn
@@ -175,8 +171,6 @@ fun SettingsScreen(
                 KeyCard(KeyService.GEMINI, "Hears your voice. Without DeepSeek, it understands you too. Free, with a daily limit.", gemini, { gemini = it; settings.geminiKey = it })
                 KeyCard(KeyService.DEEPSEEK, "Understands what you say, with no daily limit. Costs very little.", deepseek, { deepseek = it; settings.deepseekKey = it })
                 KeyCard(KeyService.GROQ, "Optional. A free backup for the mic when Gemini is busy.", groq, { groq = it; settings.groqKey = it })
-                KoriField(model, { model = it; settings.model = it.ifBlank { "deepseek-chat" } }, label = "DeepSeek model")
-                KoriField(baseUrl, { baseUrl = it; settings.baseUrl = it.ifBlank { "https://api.deepseek.com" } }, label = "DeepSeek API address")
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

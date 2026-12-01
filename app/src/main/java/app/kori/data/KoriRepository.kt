@@ -680,7 +680,7 @@ class KoriRepository(private val db: KoriDb, val settings: Settings) {
 
     private fun agent() = Agent(
         if (settings.freeMode) ModelConfig(settings.geminiKey, GEMINI_OPENAI_URL, GEMINI_MODEL)
-        else ModelConfig(settings.deepseekKey, settings.baseUrl, settings.model),
+        else ModelConfig(settings.deepseekKey),
     )
 
     private fun transcriber(): Transcriber {

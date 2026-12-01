@@ -15,7 +15,10 @@ import javax.crypto.spec.GCMParameterSpec
  * so they never sit on disk in plain text.
  */
 class Settings(context: Context) {
-    private val prefs = context.getSharedPreferences("kori", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("kori", Context.MODE_PRIVATE).also {
+        // The DeepSeek model and address were editable once; drop any value an older version saved.
+        if (it.contains("base_url") || it.contains("model")) it.edit().remove("base_url").remove("model").apply()
+    }
 
     var ownerName: String
         get() = prefs.getString("owner_name", "").orEmpty()
@@ -32,14 +35,6 @@ class Settings(context: Context) {
     var groqKey: String
         get() = secret("groq_key")
         set(v) = putSecret("groq_key", v)
-
-    var baseUrl: String
-        get() = prefs.getString("base_url", null) ?: "https://api.deepseek.com"
-        set(v) = prefs.edit().putString("base_url", v.trim()).apply()
-
-    var model: String
-        get() = prefs.getString("model", null) ?: "deepseek-chat"
-        set(v) = prefs.edit().putString("model", v.trim()).apply()
 
     /** Ask for fingerprint/PIN when opening Kori. Quick Capture never needs it (it can only add). */
     var appLock: Boolean
