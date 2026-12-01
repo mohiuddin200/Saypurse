@@ -75,6 +75,12 @@ fun SettingsScreen(
     val context = LocalContext.current
     var confirmDeleteAll by remember { mutableStateOf(false) }
 
+    fun refreshWidget() {
+        (context.applicationContext as app.kori.KoriApp).scope.launch { SaypurseWidget.refresh(context) }
+    }
+
+    // Each change is written as it happens, so leaving Settings any way (system back, home,
+    // closing the app) keeps it. save() stays for the Save button and the back arrow.
     fun save() {
         settings.ownerName = name
         settings.deepseekKey = deepseek
@@ -84,7 +90,7 @@ fun SettingsScreen(
         settings.baseUrl = baseUrl.ifBlank { "https://api.deepseek.com" }
         settings.appLock = lock
         settings.widgetTotals = widgetTotals
-        (context.applicationContext as app.kori.KoriApp).scope.launch { SaypurseWidget.refresh(context) }
+        refreshWidget()
     }
 
     KoriScreen {
@@ -93,18 +99,21 @@ fun SettingsScreen(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            KoriField(name, { name = it }, label = "Your name")
+            KoriField(name, { name = it; settings.ownerName = it }, label = "Your name")
 
             ToggleCard(
                 Icons.Outlined.Lock, "Lock Saypurse",
                 "Fingerprint or PIN to open Saypurse. The widget and tile still work without it, but can only add.",
-                lock, { lock = it },
+                lock, { lock = it; settings.appLock = it; refreshWidget() },
             )
             ToggleCard(
                 Icons.Outlined.Widgets, "Show this month on the widget",
-                "The large home-screen widget shows what you spent this month and your last Entry. " +
+                if (lock) "Hidden while Saypurse is locked. Turn off Lock Saypurse to show your spending " +
+                    "and latest Entries on the home-screen widget."
+                else "The large home-screen widget shows what you spent this month and your latest Entries. " +
                     "Anyone who sees your home or lock screen sees it too.",
-                widgetTotals, { widgetTotals = it },
+                widgetTotals && !lock, { widgetTotals = it; settings.widgetTotals = it; refreshWidget() },
+                enabled = !lock,
             )
 
             Section("AI keys") {
@@ -114,11 +123,11 @@ fun SettingsScreen(
                     else "DeepSeek understands what you say; Gemini (or Groq) hears your voice.",
                     color = c.muted, fontSize = 14.sp, lineHeight = 20.sp,
                 )
-                KeyCard(KeyService.GEMINI, "Hears your voice. Without DeepSeek, it understands you too. Free, with a daily limit.", gemini, { gemini = it })
-                KeyCard(KeyService.DEEPSEEK, "Understands what you say, with no daily limit. Costs very little.", deepseek, { deepseek = it })
-                KeyCard(KeyService.GROQ, "Optional. A free backup for the mic when Gemini is busy.", groq, { groq = it })
-                KoriField(model, { model = it }, label = "DeepSeek model")
-                KoriField(baseUrl, { baseUrl = it }, label = "DeepSeek API address")
+                KeyCard(KeyService.GEMINI, "Hears your voice. Without DeepSeek, it understands you too. Free, with a daily limit.", gemini, { gemini = it; settings.geminiKey = it })
+                KeyCard(KeyService.DEEPSEEK, "Understands what you say, with no daily limit. Costs very little.", deepseek, { deepseek = it; settings.deepseekKey = it })
+                KeyCard(KeyService.GROQ, "Optional. A free backup for the mic when Gemini is busy.", groq, { groq = it; settings.groqKey = it })
+                KoriField(model, { model = it; settings.model = it.ifBlank { "deepseek-chat" } }, label = "DeepSeek model")
+                KoriField(baseUrl, { baseUrl = it; settings.baseUrl = it.ifBlank { "https://api.deepseek.com" } }, label = "DeepSeek API address")
             }
 
             LabelEditor("Categories (for Expenses)", categories, { addLabel(Kind.EXPENSE, it) }, { askRemove(Kind.EXPENSE, it) })
@@ -236,7 +245,9 @@ private fun LabelEditor(title: String, items: List<String>, add: (String) -> Uni
 }
 
 @Composable
-private fun ToggleCard(icon: ImageVector, title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun ToggleCard(
+    icon: ImageVector, title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true,
+) {
     val c = Kori.colors
     KoriCard(Modifier.fillMaxWidth()) {
         Row(
@@ -250,7 +261,7 @@ private fun ToggleCard(icon: ImageVector, title: String, body: String, checked: 
                 Text(body, color = c.muted, fontSize = 13.sp, lineHeight = 18.sp)
             }
             Switch(
-                checked = checked, onCheckedChange = onChange,
+                checked = checked, onCheckedChange = onChange, enabled = enabled,
                 colors = SwitchDefaults.colors(
                     checkedTrackColor = c.accent, checkedThumbColor = c.onAccent,
                     uncheckedTrackColor = c.surfaceHigh, uncheckedBorderColor = c.border, uncheckedThumbColor = c.muted,

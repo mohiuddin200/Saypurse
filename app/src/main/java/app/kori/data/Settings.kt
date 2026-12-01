@@ -47,8 +47,8 @@ class Settings(context: Context) {
         set(v) = prefs.edit().putBoolean("app_lock", v).apply()
 
     /**
-     * Show this month's spending on the big home-screen widget. Off by default while Saypurse is locked,
-     * since the widget sits outside the lock (home screen and lock screen).
+     * Show this month's spending and latest Entries on the big home-screen widget. Never shown while
+     * Saypurse is locked, whatever this says, since the widget sits outside the lock (home and lock screen).
      */
     var widgetTotals: Boolean
         get() = prefs.getBoolean("widget_totals", !appLock)

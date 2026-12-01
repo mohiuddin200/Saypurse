@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.sin
 
 enum class OrbMode { IDLE, LISTENING, THINKING }
@@ -74,24 +75,29 @@ fun VoiceOrb(
     )
     val spinSlow by t.animateFloat(0f, 360f, infiniteRepeatable(tween(7000, easing = LinearEasing)), label = "spin")
     val spinFast by t.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "spinFast")
-    val ripple by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing)), label = "ripple")
+    val ripple by t.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "ripple")
     val swell by animateFloatAsState(
         when (mode) { OrbMode.LISTENING -> 1.1f; OrbMode.THINKING -> 1.02f; else -> 1f },
-        spring(dampingRatio = 0.45f, stiffness = 300f), label = "swell",
+        spring(dampingRatio = 0.8f, stiffness = 200f), label = "swell",
     )
     val float = if (mode == OrbMode.IDLE) (breathe - 0.5f) * -8f else 0f
     val spin = if (mode == OrbMode.IDLE) spinSlow else spinFast
 
-    // While listening, the whole orb follows the voice: it swells, wobbles and glows as you talk.
+    // While listening, the whole orb follows the voice: it swells and glows as you talk.
+    // The recorder reports a level per audio chunk (a step every 40-80 ms), so it is eased over time
+    // here, the same at any frame rate: about 0.1 s to rise and 0.35 s to fall.
     var now by remember { mutableLongStateOf(0L) }
     var voice by remember { mutableFloatStateOf(0f) }
     if (listening) {
         LaunchedEffect(Unit) {
+            var last = 0L
             while (true) withFrameMillis {
+                val dt = if (last == 0L) 16f else (it - last).coerceIn(1L, 100L).toFloat()
+                last = it
                 now = it
-                val target = level()
-                // Quick to rise, slower to fall, so speech reads as lively pulses rather than flicker.
-                voice += (target - voice) * if (target > voice) 0.45f else 0.12f
+                val target = level().coerceIn(0f, 1f)
+                val tau = if (target > voice) 100f else 350f
+                voice += (target - voice) * (1f - exp(-dt / tau))
             }
         }
     }
@@ -101,24 +107,26 @@ fun VoiceOrb(
         // Halo and rings, drawn behind the orb.
         Canvas(Modifier.fillMaxSize()) {
             val r = size.toPx() / 2 * swell
-            val halo = r * (1.05f + 0.3f * breathe + 0.45f * v)
+            val halo = r * (1.05f + 0.3f * breathe + 0.35f * v)
             val glow = if (listening) (0.55f + 0.45f * v) else 0.45f + 0.3f * breathe
             drawCircle(
                 Brush.radialGradient(listOf(c.accent.copy(alpha = glow), c.accent.copy(alpha = 0f)), center, halo * 1.25f),
                 radius = halo * 1.25f,
             )
             if (listening) {
+                // Rings drift out at a steady pace and fade as they go; the voice only makes them brighter.
                 repeat(3) { i ->
                     val p = (ripple + i / 3f) % 1f
+                    val fade = (1 - p) * (1 - p)
                     drawCircle(
-                        c.accent.copy(alpha = (0.35f + 0.55f * v) * (1 - p)), radius = r * (1 + (0.55f + 0.5f * v) * p),
-                        style = Stroke(width = (1.5f + 2.5f * v).dp.toPx()),
+                        c.accent.copy(alpha = (0.45f + 0.4f * v) * fade), radius = r * (1 + 0.7f * p),
+                        style = Stroke(width = 2.5f.dp.toPx()),
                     )
                 }
                 // A ring that hugs the orb and breathes out with each word.
                 drawCircle(
-                    c.accent.copy(alpha = 0.25f + 0.6f * v), radius = r * (1.04f + 0.22f * v),
-                    style = Stroke(width = (2f + 4f * v).dp.toPx()),
+                    c.accent.copy(alpha = 0.4f + 0.45f * v), radius = r * (1.05f + 0.15f * v),
+                    style = Stroke(width = 3.dp.toPx()),
                 )
             }
         }
@@ -126,12 +134,9 @@ fun VoiceOrb(
             Modifier
                 .size(size)
                 .graphicsLayer {
-                    val grow = swell + 0.2f * v
+                    val grow = swell + 0.1f * v
                     scaleX = grow; scaleY = grow
                     translationY = float * density
-                    // A small shake while the voice is loud, like a speaker cone.
-                    translationX = sin(now / 28f) * 3f * v * density
-                    rotationZ = sin(now / 37f) * 5f * v
                 }
                 .clip(CircleShape)
                 .background(Brush.radialGradient(listOf(OrbLight, c.accent, OrbDeep), center = Offset.Unspecified))
@@ -163,22 +168,30 @@ fun VoiceOrb(
     }
 }
 
-/** Seven bars that jump with the voice, tallest in the middle; near flat when it is quiet. */
+/**
+ * Seven bars that rise with the voice, tallest in the middle; a slow wave runs through them so they
+ * stay alive, and each bar eases to its height so nothing jumps.
+ */
 @Composable
 private fun Bars(voice: () -> Float, now: () -> Long, orb: Dp) {
     val c = Kori.colors
+    val count = 7
+    val heights = remember { FloatArray(count) }
+    val last = remember { LongArray(1) } // plain, not state: it changes while drawing
     Canvas(Modifier.size(orb * 0.62f)) {
         val t = now()
         val v = voice()
-        val count = 7
+        val dt = if (last[0] == 0L) 16f else (t - last[0]).coerceIn(0L, 100L).toFloat()
+        last[0] = t
+        val ease = 1f - exp(-dt / 90f)
         val gap = size.width / (count * 2 - 1)
         val w = gap
         for (i in 0 until count) {
             val mid = 1f - abs(i - 3) / 4.5f
-            val wobble = 0.5f + 0.5f * sin(t / 70f + i * 1.7f)
-            val idle = 0.5f + 0.5f * sin(t / 300f + i * 0.9f)
-            val h = (size.height * (0.1f + 0.07f * idle * mid + 0.85f * v * mid * (0.45f + 0.55f * wobble)))
-                .coerceIn(w, size.height)
+            val wave = 0.5f + 0.5f * sin(t / 260f - i * 0.8f)
+            val target = 0.14f + mid * (0.08f * wave + 0.8f * v * (0.6f + 0.4f * wave))
+            heights[i] += (target - heights[i]) * ease
+            val h = (size.height * heights[i]).coerceIn(w, size.height)
             drawRoundRect(
                 c.onAccent,
                 topLeft = Offset(i * 2 * gap, (size.height - h) / 2),

@@ -682,7 +682,7 @@ class KoriRepository(private val db: KoriDb, val settings: Settings) {
     suspend fun deleteSaved(id: Long) = dao.deleteEntries(listOf(id))
 
     /** The newest saved Entry, for the home-screen widget. */
-    suspend fun lastEntry(): EntryWithPerson? = dao.recentEntries(1).firstOrNull()
+    suspend fun recentEntries(n: Int): List<EntryWithPerson> = dao.recentEntries(n)
 
     private fun agent() = Agent(
         if (settings.freeMode) ModelConfig(settings.geminiKey, GEMINI_OPENAI_URL, GEMINI_MODEL)
