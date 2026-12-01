@@ -6,6 +6,7 @@ import android.net.Network
 import app.kori.data.Backups
 import app.kori.data.KoriDb
 import app.kori.data.KoriRepository
+import app.kori.data.Reminders
 import app.kori.data.Settings
 import app.kori.capture.SaypurseWidget
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +39,7 @@ class KoriApp : Application() {
             repo.trimConversation()
         }
         Backups.scheduleWeekly(this)
+        Reminders.ensure(this, settings)
 
         // Keep the home-screen widget's month in step with every saved, changed or deleted Entry.
         scope.launch {

@@ -33,6 +33,8 @@ Captured in the moment: a rickshaw ride, a tea stall, splitting a bill. Entry po
 - Talk screen: speak or type; several items in one sentence become several Entries; corrections by voice ("that was 400, not 350").
 - Months (spending by category), People (who owes whom, shareable statements), Trips (equal splits, "everyone except X", fewest payments to settle up, shareable Trip Image).
 - Questions answered with totals computed on the phone.
+- Categories and Sources are the agent's job: it starts from a built-in list and proposes a new one in a Draft only when nothing fits. There is no manual editor.
+- Optional gentle daily reminder: one pop-up notification at a chosen time, only on days nothing was said; opens Quick Capture; never shows amounts.
 - Optional fingerprint/PIN lock; weekly backups to Downloads; restore; delete all data.
 - Requires the user's own Gemini key (free, daily limit) or DeepSeek key; Groq optional backup for speech.
 - Android 8.0+. Package `app.saypurse`. Not yet on Google Play: distributed as an APK on GitHub releases.

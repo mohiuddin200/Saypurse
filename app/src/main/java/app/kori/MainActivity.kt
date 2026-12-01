@@ -225,11 +225,6 @@ class MainActivity : FragmentActivity() {
                 BackHandler { screen = settingsFrom }
                 SettingsScreen(
                     settings = repo.settings,
-                    categories = categories.map { it.name },
-                    sources = sources.map { it.name },
-                    addLabel = { k, n -> app.scope.launch { repo.addLabel(k, n) } },
-                    removeLabel = { k, n -> app.scope.launch { repo.removeLabel(k, n) } },
-                    labelUse = { k, n -> repo.labelUse(k, n) },
                     lastBackup = repo.settings.lastBackupAt.let { t ->
                         if (t == 0L) "never" else java.text.DateFormat.getDateTimeInstance(
                             java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT,

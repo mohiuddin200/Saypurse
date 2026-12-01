@@ -469,19 +469,13 @@ class KoriRepository(private val db: KoriDb, val settings: Settings) {
         if (m.state == "open") dao.update(m.copy(state = "discarded"))
     }
 
-    suspend fun addLabel(kind: Kind, name: String) =
-        dao.insertLabels(listOf(LabelRow(kind.dbName, name.trim(), position = 100)))
-
-    /** How many Entries use this Category/Source; shown before deleting it. */
-    suspend fun labelUse(kind: Kind, name: String): Int = dao.countWithLabel(kind.dbName, name)
-
-    /** Deletes a Category/Source; its Entries move to "Other". */
-    suspend fun removeLabel(kind: Kind, name: String) = dao.deleteLabelMovingToOther(kind.dbName, name)
-
     /** Keeps the last 30 days of Conversation. Entries are kept forever. */
     suspend fun trimConversation() {
         dao.trimMessages(before = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000)
     }
+
+    /** Whether the Owner told Saypurse anything (app, widget or tile) since [since], in epoch ms. */
+    suspend fun ownerSpokeSince(since: Long): Boolean = dao.ownerSpokeSince(since)
 
     // ---------------- Trips ----------------
 

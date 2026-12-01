@@ -59,6 +59,16 @@ class Settings(context: Context) {
         get() = prefs.getLong("active_trip_id", 0)
         set(v) = prefs.edit().putLong("active_trip_id", v).apply()
 
+    /** The gentle daily reminder. Off until the Owner turns it on. */
+    var reminderOn: Boolean
+        get() = prefs.getBoolean("reminder_on", false)
+        set(v) = prefs.edit().putBoolean("reminder_on", v).apply()
+
+    /** When the reminder comes, in minutes after midnight. 9 PM by default: after the day's spending is done. */
+    var reminderMinute: Int
+        get() = prefs.getInt("reminder_minute", 21 * 60)
+        set(v) = prefs.edit().putInt("reminder_minute", v.coerceIn(0, 24 * 60 - 1)).apply()
+
     /** When the last Backup was written (epoch ms), 0 if never. */
     var lastBackupAt: Long
         get() = prefs.getLong("last_backup_at", 0)

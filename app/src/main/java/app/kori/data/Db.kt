@@ -187,6 +187,10 @@ interface KoriDao {
         insertTripExpenses(rows)
     }
 
+    /** Whether the Owner said or typed anything since [since] (epoch ms), for the daily reminder. */
+    @Query("SELECT EXISTS(SELECT 1 FROM messages WHERE fromOwner = 1 AND createdAt >= :since)")
+    suspend fun ownerSpokeSince(since: Long): Boolean
+
     /** Changes a message's state only if it is still [from]; returns 1 when it did. Stops double taps and races. */
     @Query("UPDATE messages SET state = :to WHERE id = :id AND state = :from")
     suspend fun moveState(id: Long, from: String, to: String): Int
@@ -272,20 +276,6 @@ interface KoriDao {
     @Query("DELETE FROM messages WHERE createdAt < :before AND state NOT IN ('open', 'pending', 'review')")
     suspend fun trimMessages(before: Long): Int
 
-    @Query("SELECT COUNT(*) FROM entries WHERE kind = :kind AND label = :name")
-    suspend fun countWithLabel(kind: String, name: String): Int
-
-    /** Deleting a Category or Source moves its Entries to "Other" first. */
-    @Transaction
-    suspend fun deleteLabelMovingToOther(kind: String, name: String) {
-        insertLabels(listOf(LabelRow(kind, "Other", 999)))
-        moveLabel(kind, name, "Other")
-        deleteLabel(kind, name)
-    }
-
-    @Query("UPDATE entries SET label = :to WHERE kind = :kind AND label = :from")
-    suspend fun moveLabel(kind: String, from: String, to: String)
-
     /** Applies an approved Correction in one go. [updates] pairs each changed row with its Person's name. */
     @Transaction
     suspend fun applyCorrection(message: MessageRow, labels: List<LabelRow>, updates: List<Pair<EntryRow, String?>>, deletes: List<Long>) {
@@ -323,9 +313,6 @@ interface KoriDao {
     suspend fun labelsNow(kind: String): List<LabelRow>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertLabels(rows: List<LabelRow>)
-
-    @Query("DELETE FROM labels WHERE kind = :kind AND name = :name")
-    suspend fun deleteLabel(kind: String, name: String)
 
     @Query("SELECT * FROM people ORDER BY name")
     suspend fun people(): List<PersonRow>

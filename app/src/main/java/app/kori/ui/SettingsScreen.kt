@@ -1,26 +1,30 @@
 package app.kori.ui
 
+import android.Manifest
+import android.app.TimePickerDialog
+import android.os.Build
+import android.text.format.DateFormat
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Widgets
+import app.kori.data.Reminders
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import app.kori.capture.SaypurseWidget
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -29,26 +33,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.kori.core.Kind
 import app.kori.data.Settings
 import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
     settings: Settings,
-    categories: List<String>,
-    sources: List<String>,
-    addLabel: (Kind, String) -> Unit,
-    removeLabel: (Kind, String) -> Unit,
-    /** How many Entries use a Category/Source, asked before deleting it. */
-    labelUse: suspend (Kind, String) -> Int,
     lastBackup: String,
     onBackupNow: () -> Unit,
     onRestore: () -> Unit,
@@ -56,14 +52,6 @@ fun SettingsScreen(
     onBack: () -> Unit,
 ) {
     val c = Kori.colors
-    val scope = rememberCoroutineScope()
-    var confirmRemove by remember { mutableStateOf<Triple<Kind, String, Int>?>(null) }
-    fun askRemove(k: Kind, l: String) {
-        scope.launch {
-            val n = labelUse(k, l)
-            if (n == 0) removeLabel(k, l) else confirmRemove = Triple(k, l, n)
-        }
-    }
     var name by remember { mutableStateOf(settings.ownerName) }
     var deepseek by remember { mutableStateOf(settings.deepseekKey) }
     var gemini by remember { mutableStateOf(settings.geminiKey) }
@@ -74,6 +62,38 @@ fun SettingsScreen(
     var widgetTotals by remember { mutableStateOf(settings.widgetTotals) }
     val context = LocalContext.current
     var confirmDeleteAll by remember { mutableStateOf(false) }
+    var reminderOn by remember { mutableStateOf(settings.reminderOn) }
+    var reminderMinute by remember { mutableStateOf(settings.reminderMinute) }
+    var notifyBlocked by remember { mutableStateOf(false) }
+
+    fun setReminder(on: Boolean) {
+        reminderOn = on
+        settings.reminderOn = on
+        Reminders.reschedule(context, settings)
+    }
+    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notifyBlocked = !granted
+        setReminder(granted)
+    }
+    fun turnReminder(on: Boolean) {
+        notifyBlocked = false
+        if (on && Build.VERSION.SDK_INT >= 33 && !Reminders.canNotify(context)) {
+            askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            setReminder(on)
+            if (on && !Reminders.canNotify(context)) notifyBlocked = true
+        }
+    }
+    fun pickReminderTime() {
+        TimePickerDialog(
+            context, { _, h, m ->
+                reminderMinute = h * 60 + m
+                settings.reminderMinute = reminderMinute
+                Reminders.reschedule(context, settings)
+            },
+            reminderMinute / 60, reminderMinute % 60, DateFormat.is24HourFormat(context),
+        ).show()
+    }
 
     fun refreshWidget() {
         (context.applicationContext as app.kori.KoriApp).scope.launch { SaypurseWidget.refresh(context) }
@@ -90,6 +110,7 @@ fun SettingsScreen(
         settings.baseUrl = baseUrl.ifBlank { "https://api.deepseek.com" }
         settings.appLock = lock
         settings.widgetTotals = widgetTotals
+        settings.reminderOn = reminderOn
         refreshWidget()
     }
 
@@ -116,6 +137,34 @@ fun SettingsScreen(
                 enabled = !lock,
             )
 
+            ToggleCard(
+                Icons.Outlined.NotificationsNone, "Gentle reminder",
+                when {
+                    notifyBlocked -> "Notifications are off for Saypurse. Turn them on in Android settings to get the reminder."
+                    reminderOn -> "One reminder at the time below, only on days you haven't told Saypurse anything. " +
+                        "It never shows amounts."
+                    else -> "One reminder in the evening, only on days you haven't told Saypurse anything."
+                },
+                reminderOn, { turnReminder(it) },
+            )
+            if (reminderOn) {
+                KoriCard(Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Remind me at", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        TextButton(onClick = { pickReminderTime() }) {
+                            Text(
+                                LocalTime.of(reminderMinute / 60, reminderMinute % 60)
+                                    .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
+                                color = c.accentText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+            }
+
             Section("AI keys") {
                 Text(
                     if (deepseek.isBlank()) "Free mode: Gemini hears and understands you, up to its daily limit. " +
@@ -129,9 +178,6 @@ fun SettingsScreen(
                 KoriField(model, { model = it; settings.model = it.ifBlank { "deepseek-chat" } }, label = "DeepSeek model")
                 KoriField(baseUrl, { baseUrl = it; settings.baseUrl = it.ifBlank { "https://api.deepseek.com" } }, label = "DeepSeek API address")
             }
-
-            LabelEditor("Categories (for Expenses)", categories, { addLabel(Kind.EXPENSE, it) }, { askRemove(Kind.EXPENSE, it) })
-            LabelEditor("Sources (for Income)", sources, { addLabel(Kind.INCOME, it) }, { askRemove(Kind.INCOME, it) })
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FieldLabel("Backup")
@@ -195,16 +241,6 @@ fun SettingsScreen(
             dismissButton = { TextButton(onClick = { confirmDeleteAll = false }) { Text("Cancel", color = c.muted) } },
         )
     }
-
-    confirmRemove?.let { (k, l, n) ->
-        AlertDialog(
-            onDismissRequest = { confirmRemove = null },
-            title = { Text("Delete $l?") },
-            text = { Text("$n ${if (n == 1) "entry uses" else "entries use"} $l. They will move to Other.") },
-            confirmButton = { TextButton(onClick = { removeLabel(k, l); confirmRemove = null }) { Text("Delete", color = c.negative) } },
-            dismissButton = { TextButton(onClick = { confirmRemove = null }) { Text("Cancel", color = c.muted) } },
-        )
-    }
 }
 
 @Composable
@@ -212,35 +248,6 @@ private fun Section(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         FieldLabel(title)
         content()
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun LabelEditor(title: String, items: List<String>, add: (String) -> Unit, remove: (String) -> Unit) {
-    val c = Kori.colors
-    var adding by remember { mutableStateOf("") }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        FieldLabel(title)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items.forEach { l ->
-                KoriChip(
-                    l, onClick = {},
-                    trailing = if (l == "Other") null else {
-                        {
-                            IconButton(onClick = { remove(l) }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Default.Close, "Remove $l", tint = c.muted, modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    },
-                )
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            KoriField(adding, { adding = it }, Modifier.weight(1f), placeholder = "Add new…")
-            Spacer(Modifier.size(8.dp))
-            SecondaryButton("Add", { add(adding); adding = "" }, enabled = adding.isNotBlank(), height = 52.dp)
-        }
     }
 }
 

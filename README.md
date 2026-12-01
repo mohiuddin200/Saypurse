@@ -62,6 +62,9 @@ A calm view of each month: what came in, what went out, and where it went, by ca
 ### ⚡ Quick Capture
 A **home-screen widget** and a **Quick Settings tile** let you record *"rickshaw 40"* from a locked phone in about three seconds, without opening the app. The widget resizes: one cell is a mic button, a row is a "Tell Saypurse" bar, and two rows can also show this month's spending (only if you turn that on in Settings). Tapping it slides up a sheet whose mic swells, shakes and glows with your voice, so you can see it hearing you; Cancel throws the recording away at once. Quick Capture can only *add*, so with the totals left off nothing can be read without unlocking.
 
+### 🔔 Gentle reminder
+Forget to note things? Turn on the **Gentle reminder** in Settings and pick a time (9 PM by default). On days you haven't told Saypurse anything, you get one notification; tap it and Quick Capture opens, ready to listen. On days you already did, it stays silent. It never shows amounts, so it's safe on a lock screen.
+
 ### 🛡️ Private and safe
 - 🔐 Optional **fingerprint / PIN lock**.
 - 🔑 API keys are **encrypted with the Android Keystore**.
@@ -204,7 +207,8 @@ Saypurse/
 
 - [ ] Play Store release
 - [ ] Bangla interface
-- [ ] Budgets and gentle reminders
+- [x] Gentle daily reminder
+- [ ] Budgets
 - [ ] Wallets (Cash, bKash, Bank)
 - [ ] Recurring entries (rent, subscriptions)
 - [ ] Spoken replies

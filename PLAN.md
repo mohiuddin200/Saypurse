@@ -40,7 +40,7 @@ No dashboard, no tabs, no charts. The widget and Quick Settings tile let you rec
 | Speech | Gemini Flash-Lite, Groq Whisper as fallback (see "Voice input") |
 | Min Android | 8.0 (API 26) |
 
-**Not in v1:** budgets, charts/dashboards, recurring entries, reminders, wallets (Cash/bKash/Bank), multiple devices or sync, spoken replies.
+**Not in v1:** budgets, charts/dashboards, recurring entries, reminders (the gentle daily reminder came later), wallets (Cash/bKash/Bank), multiple devices or sync, spoken replies.
 
 ## Voice input
 
