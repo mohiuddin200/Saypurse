@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Saypurse Onboarding</title>
+<style>
+:root {
+  --bg: #0B0C0E; --surface: #15171A; --surface-high: #1C1F23; --border: #24282D;
+  --text: #ECEEF0; --muted: #A3AAB2; --faint: #6B737C;
+  --accent: #33D1B8; --on-accent: #062923; --accent-text: #33D1B8; --accent-soft: #133A35;
+  --positive: #4ADE9B; --negative: #FF8A80; --negative-soft: #3A1D1D;
+  --info: #7CC4F5; --info-soft: #1E2A33;
+  --page: #050607;
+}
+:root[data-theme="light"] {
+  --bg: #F4F5F6; --surface: #FFFFFF; --surface-high: #FFFFFF; --border: #E2E5E8;
+  --text: #121416; --muted: #5B636C; --faint: #8A929A;
+  --accent: #33D1B8; --on-accent: #062923; --accent-text: #0B7F6F; --accent-soft: #D9F4EF;
+  --positive: #137A3E; --negative: #C0392B; --negative-soft: #FCE7E5;
+  --info: #1F6FB2; --info-soft: #E3EEF8;
+  --page: #DADDE0;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body {
+  background: var(--page); color: var(--text);
+  font: 15px/1.4 Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
+  display: flex; align-items: center; justify-content: center; gap: 40px; padding: 24px 16px;
+}
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+input { font: inherit; color: inherit; }
+svg { display: block; }
+
+/* ---------- side notes ---------- */
+.notes { width: 290px; color: var(--muted); font-size: 13px; }
+.notes h1 { color: var(--text); font-size: 18px; margin-bottom: 8px; }
+.notes h2 { color: var(--text); font-size: 13px; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: .06em; }
+.notes p, .notes li { margin-bottom: 8px; }
+.notes ol { padding-left: 18px; }
+.notes .row { display: flex; flex-wrap: wrap; gap: 6px; }
+.notes .row button { padding: 5px 11px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); font-size: 12px; }
+.notes .row button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+@media (max-width: 760px) { body { flex-direction: column; padding: 0; } .notes { width: auto; padding: 16px; order: 2; } }
+
+/* ---------- phone ---------- */
+.phone {
+  width: 390px; height: 844px; background: var(--bg); border-radius: 44px; overflow: hidden; flex: none;
+  position: relative; display: flex; flex-direction: column;
+  box-shadow: 0 0 0 10px #000, 0 30px 80px rgba(0,0,0,.45);
+}
+@media (max-width: 760px) { .phone { width: 100%; height: 100dvh; border-radius: 0; box-shadow: none; } }
+.status { height: 34px; flex: none; display: flex; justify-content: space-between; align-items: end; padding: 0 28px 4px; font-size: 13px; font-weight: 500; }
+
+/* top bar: back + progress */
+.topbar { flex: none; height: 48px; display: flex; align-items: center; padding: 0 12px; gap: 8px; }
+.back { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--muted); transition: opacity .2s; }
+.back:hover { background: var(--surface); }
+.back[hidden] { display: grid; visibility: hidden; }
+.dots { flex: 1; display: flex; justify-content: center; gap: 6px; padding-right: 48px; }
+.dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--border); transition: width .3s, background .3s; }
+.dots i.on { width: 20px; background: var(--accent); }
+.dots i.done { background: var(--accent); opacity: .5; }
+
+.screens { flex: 1; position: relative; overflow: hidden; }
+.screen {
+  position: absolute; inset: 0; display: flex; flex-direction: column; padding: 8px 24px 28px;
+  opacity: 0; transform: translateX(40px); pointer-events: none;
+  transition: opacity .35s ease, transform .4s cubic-bezier(.2,.9,.3,1);
+}
+.screen.left { transform: translateX(-40px); }
+.screen.active { opacity: 1; transform: none; pointer-events: auto; }
+.grow { flex: 1; min-height: 12px; }
+
+h2.title { font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -.01em; margin-bottom: 12px; }
+.lead { color: var(--muted); font-size: 16px; line-height: 1.5; }
+.lead b { color: var(--text); font-weight: 600; }
+
+.btn {
+  height: 56px; border-radius: 16px; width: 100%; font-weight: 600; font-size: 16px;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: var(--accent); color: var(--on-accent); transition: transform .1s, opacity .2s;
+}
+.btn:active { transform: scale(.98); }
+.btn:disabled { opacity: .35; cursor: default; }
+.link { color: var(--accent-text); font-weight: 600; font-size: 14px; padding: 12px; width: 100%; text-align: center; }
+.small { color: var(--faint); font-size: 12px; line-height: 1.5; text-align: center; margin-top: 4px; }
+
+/* ---------- 1. welcome ---------- */
+.brandmark { display: flex; align-items: center; gap: 12px; font-size: 26px; font-weight: 700; color: var(--accent-text); margin-top: 8px; }
+.tile { width: 44px; height: 44px; border-radius: 13px; background: var(--accent); display: grid; place-items: center; flex: none; }
+.demo { margin: 28px 0 0; display: flex; flex-direction: column; gap: 10px; }
+.said { align-self: flex-end; max-width: 85%; background: var(--accent-soft); padding: 10px 14px; border-radius: 18px 18px 4px 18px; font-size: 15px; display: flex; gap: 8px; align-items: center; }
+.said svg { color: var(--accent-text); flex: none; }
+.entry { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
+.entry .ic { width: 36px; height: 36px; border-radius: 11px; background: var(--info-soft); color: var(--info); display: grid; place-items: center; font-size: 17px; flex: none; }
+.entry .meta { flex: 1; }
+.entry .meta b { display: block; font-weight: 600; font-size: 15px; }
+.entry .meta span { color: var(--muted); font-size: 12px; }
+.entry .amt { font-weight: 700; font-variant-numeric: tabular-nums; }
+.demo > * { opacity: 0; transform: translateY(8px); }
+.active .demo > * { animation: rise .45s ease forwards; }
+.active .demo > :nth-child(2) { animation-delay: .7s; }
+.active .demo > :nth-child(3) { animation-delay: 1s; }
+@keyframes rise { to { opacity: 1; transform: none; } }
+
+/* ---------- 2. name ---------- */
+.field { margin-top: 28px; }
+.field input {
+  width: 100%; height: 60px; border-radius: 16px; border: 1.5px solid var(--border); background: var(--surface);
+  padding: 0 18px; font-size: 18px; outline: none; transition: border-color .2s;
+}
+.field input:focus { border-color: var(--accent); }
+.field .hint { color: var(--faint); font-size: 13px; margin-top: 8px; padding-left: 4px; }
+
+/* ---------- 3. explain key ---------- */
+.keyart { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 8px 0 22px; color: var(--muted); }
+.keyart .bubble { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--border); }
+.keyart .bubble.teal { background: var(--accent); border: 0; }
+.keyart .line { width: 28px; height: 2px; background: repeating-linear-gradient(90deg, var(--accent) 0 4px, transparent 4px 8px); }
+.keyart .key { width: 44px; height: 44px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); display: grid; place-items: center; }
+.steps { margin-top: 22px; display: flex; flex-direction: column; gap: 14px; }
+.step { display: flex; gap: 14px; align-items: flex-start; }
+.step .n { width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); font-weight: 700; font-size: 14px; display: grid; place-items: center; flex: none; }
+.step p { font-size: 15px; line-height: 1.45; padding-top: 3px; }
+.step p span { color: var(--muted); }
+.chip { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--surface-high); border: 1px solid var(--border); font-size: 13px; font-weight: 600; color: var(--text); }
+.callout { margin-top: 22px; display: flex; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); font-size: 13px; color: var(--muted); line-height: 1.45; }
+.callout svg { flex: none; color: var(--accent-text); margin-top: 1px; }
+
+/* ---------- 4. paste ---------- */
+.pastebox {
+  margin-top: 26px; border-radius: 20px; border: 1.5px dashed var(--border); background: var(--surface);
+  padding: 22px 18px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
+  transition: border-color .25s, background .25s;
+}
+.pastebox .big { width: 100%; height: 52px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-text); font-weight: 600; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.pastebox .or { color: var(--faint); font-size: 12px; }
+.pastebox input { width: 100%; height: 46px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); padding: 0 14px; font-size: 14px; outline: none; font-family: ui-monospace, "Roboto Mono", monospace; }
+.pastebox input:focus { border-color: var(--accent); }
+.pastebox.filled { border-style: solid; }
+.pastebox.ok { border-color: var(--accent); }
+.pastebox.bad { border-color: var(--negative); }
+.keyline { display: none; width: 100%; align-items: center; gap: 10px; font-family: ui-monospace, "Roboto Mono", monospace; font-size: 14px; }
+.keyline .k { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.keyline button { color: var(--muted); font-family: Roboto, system-ui, sans-serif; font-size: 13px; }
+.filled .keyline { display: flex; }
+.filled .big, .filled .or, .filled input { display: none; }
+.verdict { min-height: 44px; margin-top: 14px; font-size: 14px; line-height: 1.45; display: flex; gap: 10px; align-items: flex-start; }
+.verdict.ok { color: var(--accent-text); font-weight: 600; align-items: center; }
+.verdict.bad { color: var(--negative); }
+.verdict .spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--accent-soft); border-top-color: var(--accent); animation: spin .8s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.toast {
+  position: absolute; left: 16px; right: 16px; top: 8px; z-index: 5; padding: 12px 14px; border-radius: 16px;
+  background: var(--surface-high); border: 1px solid var(--accent); box-shadow: 0 12px 30px rgba(0,0,0,.35);
+  display: flex; align-items: center; gap: 10px; font-size: 14px;
+  transform: translateY(-120%); opacity: 0; transition: transform .4s cubic-bezier(.2,.9,.3,1), opacity .3s;
+}
+.toast.show { transform: none; opacity: 1; }
+.toast .t { flex: 1; }
+.toast .t span { display: block; color: var(--muted); font-size: 12px; }
+.toast button { color: var(--accent-text); font-weight: 600; padding: 6px 8px; }
+.other { margin-top: 6px; }
+.other summary { list-style: none; color: var(--muted); font-size: 13px; text-align: center; cursor: pointer; padding: 8px; }
+.other summary::-webkit-details-marker { display: none; }
+.other p { color: var(--muted); font-size: 13px; line-height: 1.5; padding: 0 6px 6px; text-align: center; }
+
+/* ---------- 5. ready ---------- */
+#s5 { align-items: center; text-align: center; }
+.orb-wrap { position: relative; width: 200px; height: 200px; display: grid; place-items: center; margin: 24px 0 8px; }
+.halo { position: absolute; inset: 20px; border-radius: 50%; background: radial-gradient(circle, rgba(51,209,184,.5) 0%, rgba(51,209,184,0) 70%); animation: breathe 3.6s ease-in-out infinite; }
+.orb { position: relative; width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; color: var(--on-accent);
+  background: radial-gradient(circle at 35% 30%, #8BF2E1 0%, #33D1B8 45%, #129C88 100%);
+  box-shadow: 0 10px 40px rgba(51,209,184,.35); animation: float 3.6s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(1.18); opacity: .6; } }
+@keyframes float { 50% { transform: translateY(-4px); } }
+.check { width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); display: grid; place-items: center; margin: 0 auto 14px; }
+.try { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.try div { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px; font-size: 15px; }
+.try .lbl { background: none; border: 0; padding: 0; color: var(--faint); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+</style>
+</head>
+<body>
+
+<aside class="notes">
+  <h1>First-run onboarding</h1>
+  <p>Replaces today's single Setup page (name + three key cards on one scroll) with four short screens. One idea per screen, one button per screen.</p>
+  <ol>
+    <li><b>Welcome</b>: what the app does, shown as a tiny live example, not described.</li>
+    <li><b>Name</b>: one field, nothing else.</li>
+    <li><b>Why a key</b>: plain words, three steps, then the button opens Google.</li>
+    <li><b>Paste</b>: one big Paste button. On return, if the clipboard holds a Gemini-looking key, we offer it right away. Checked automatically.</li>
+    <li><b>Ready</b>: a first thing to say, then into Talk.</li>
+  </ol>
+  <p>DeepSeek and the Groq backup leave first-run entirely and live in Settings. Restore stays on Welcome.</p>
+
+  <h2>Theme</h2>
+  <div class="row" id="themeRow">
+    <button data-t="dark" class="on">Dark</button>
+    <button data-t="light">Light</button>
+  </div>
+  <h2>Jump to screen</h2>
+  <div class="row" id="jumpRow">
+    <button data-s="1">1 Welcome</button><button data-s="2">2 Name</button><button data-s="3">3 Key</button><button data-s="4">4 Paste</button><button data-s="5">5 Ready</button>
+  </div>
+  <h2>Paste result (screen 4)</h2>
+  <div class="row" id="resultRow">
+    <button data-r="ok" class="on">Key works</button>
+    <button data-r="shape">Not a key</button>
+    <button data-r="rejected">Google says no</button>
+    <button data-r="offline">No internet</button>
+  </div>
+  <div class="row" style="margin-top:8px"><button id="simReturn">Simulate coming back from Google</button></div>
+</aside>
+
+<main class="phone">
+  <div class="status"><span>09:41</span><span>▲ ◼ 100</span></div>
+  <div class="topbar">
+    <button class="back" id="back" aria-label="Back" hidden>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+  </div>
+
+  <div class="screens">
+    <div class="toast" id="toast">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-text)" stroke-width="2" stroke-linecap="round"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/></svg>
+      <div class="t">Found a key you copied<span>AIzaSy…k3Qw</span></div>
+      <button id="useFound">Use it</button>
+    </div>
+
+    <!-- 1 Welcome -->
+    <section class="screen active" id="s1">
+      <div class="brandmark">
+        <span class="tile"><svg width="30" height="30" viewBox="0 0 48 48"><path d="M18,17A6,6 0 0,1 30,17" stroke="#062923" stroke-width="2.8" stroke-linecap="round" fill="none"/><path fill="#062923" d="M14.5,17H33.5A5.5,5.5 0 0,1 39,22.5V32.5A5.5,5.5 0 0,1 33.5,38H14.5A5.5,5.5 0 0,1 9,32.5V22.5A5.5,5.5 0 0,1 14.5,17Z"/><path d="M20.5,24.5V30.5M24,22.5V32.5M27.5,24.5V30.5" stroke="#33D1B8" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+        Saypurse
+      </div>
+      <div class="grow"></div>
+      <h2 class="title">Talk to your money.</h2>
+      <p class="lead">Say what you spent, lent or split, in Bangla or English. Saypurse writes it down for you.</p>
+      <div class="demo">
+        <div class="said"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg>রিকশা ভাড়া ৬০ টাকা, চা ২০</div>
+        <div class="entry"><span class="ic">🛺</span><span class="meta"><b>Rickshaw</b><span>Transport · today</span></span><span class="amt">৳60</span></div>
+        <div class="entry"><span class="ic">☕</span><span class="meta"><b>Tea</b><span>Food · today</span></span><span class="amt">৳20</span></div>
+      </div>
+      <div class="grow"></div>
+      <button class="btn" data-next>Get started</button>
+      <button class="link">Moving from another phone? Restore a backup</button>
+    </section>
+
+    <!-- 2 Name -->
+    <section class="screen" id="s2">
+      <h2 class="title">What should we call you?</h2>
+      <p class="lead">So “I paid Rafi 500” knows who “I” is.</p>
+      <div class="field">
+        <input id="name" placeholder="Your name" autocomplete="given-name">
+        <div class="hint">Only used inside the app.</div>
+      </div>
+      <div class="grow"></div>
+      <button class="btn" id="nameNext" data-next disabled>Next</button>
+    </section>
+
+    <!-- 3 Why a key -->
+    <section class="screen" id="s3">
+      <div class="keyart">
+        <span class="bubble teal"><svg width="30" height="30" viewBox="0 0 48 48"><path fill="#062923" d="M14.5,17H33.5A5.5,5.5 0 0,1 39,22.5V32.5A5.5,5.5 0 0,1 33.5,38H14.5A5.5,5.5 0 0,1 9,32.5V22.5A5.5,5.5 0 0,1 14.5,17Z"/><path d="M18,17A6,6 0 0,1 30,17" stroke="#062923" stroke-width="2.8" fill="none"/></svg></span>
+        <span class="line"></span>
+        <span class="key"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M17 6l3 3M14 9l2 2"/></svg></span>
+        <span class="line"></span>
+        <span class="bubble"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></span>
+      </div>
+      <h2 class="title">One small thing: a free key from Google</h2>
+      <p class="lead">Saypurse uses <b>Google's AI</b> to understand your voice. A <b>key</b> is like a password that lets the app use it. It's free and takes about a minute.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><p>Tap the button below.<br><span>Google opens. Sign in with your Gmail.</span></p></div>
+        <div class="step"><span class="n">2</span><p>Tap <span class="chip">Create API key</span></p></div>
+        <div class="step"><span class="n">3</span><p>Tap <span class="chip">Copy</span> and come back here.</p></div>
+      </div>
+      <div class="callout">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        <span>Your money records stay on this phone. Only what you say is sent to Google to understand it.</span>
+      </div>
+      <div class="grow"></div>
+      <button class="btn" id="openGoogle">Get my free key
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 17L17 7M9 7h8v8"/></svg></button>
+      <button class="link" data-next>I already have a key</button>
+    </section>
+
+    <!-- 4 Paste -->
+    <section class="screen" id="s4">
+      <h2 class="title">Paste your key</h2>
+      <p class="lead">Copied it from Google? Tap Paste. We'll check that it works.</p>
+      <div class="pastebox" id="pastebox">
+        <button class="big" id="pasteBtn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/></svg>
+          Paste
+        </button>
+        <span class="or">or type it</span>
+        <input id="keyInput" placeholder="Your key" spellcheck="false">
+        <div class="keyline"><span class="k" id="keyShown"></span><button id="clearKey">Change</button></div>
+      </div>
+      <div class="verdict" id="verdict"></div>
+      <div class="grow"></div>
+      <button class="btn" id="keyNext" disabled>Continue</button>
+      <button class="link" id="reopen">Open Google again ↗</button>
+      <details class="other">
+        <summary>Use a different AI instead</summary>
+        <p>DeepSeek (paid, no daily limit) and a backup for the mic can be added any time in Settings → AI keys.</p>
+      </details>
+    </section>
+
+    <!-- 5 Ready -->
+    <section class="screen" id="s5">
+      <div class="grow"></div>
+      <div class="check"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></div>
+      <h2 class="title" id="readyTitle">You're all set</h2>
+      <p class="lead">Tap the circle and say what happened. Try one of these:</p>
+      <div class="orb-wrap"><div class="halo"></div><div class="orb"><svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg></div></div>
+      <div class="try">
+        <div>“Lunch 250 taka”</div>
+        <div>“Rafi ke 500 taka dilam”</div>
+      </div>
+      <div class="grow"></div>
+      <button class="btn">Start talking</button>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+let cur = 1, result = 'ok';
+
+function go(n) {
+  n = Math.max(1, Math.min(5, n));
+  $$('.screen').forEach((el, i) => {
+    el.classList.toggle('active', i + 1 === n);
+    el.classList.toggle('left', i + 1 < n);
+  });
+  cur = n;
+  $('#back').hidden = n === 1 || n === 5;
+  $('#dots').style.visibility = n === 1 || n === 5 ? 'hidden' : 'visible';
+  $$('#dots i').forEach((d, i) => { d.className = i + 1 === n - 1 ? 'on' : (i + 1 < n - 1 ? 'done' : ''); });
+  $$('#jumpRow button').forEach(b => b.classList.toggle('on', +b.dataset.s === n));
+  $('#toast').classList.remove('show');
+  const nm = $('#name').value.trim();
+  $('#readyTitle').textContent = nm ? `You're all set, ${nm}` : "You're all set";
+}
+$$('[data-next]').forEach(b => b.addEventListener('click', () => go(cur + 1)));
+$('#back').onclick = () => go(cur - 1);
+$('#name').oninput = e => $('#nameNext').disabled = !e.target.value.trim();
+$('#name').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) go(3); };
+
+// Opening Google: the app goes to the background; on return we land on Paste and peek at the clipboard.
+function backFromGoogle() { go(4); setTimeout(() => { if (!$('#pastebox').classList.contains('filled')) $('#toast').classList.add('show'); }, 450); }
+$('#openGoogle').onclick = () => { $('.phone').style.opacity = .4; setTimeout(() => { $('.phone').style.opacity = 1; backFromGoogle(); }, 700); };
+$('#simReturn').onclick = backFromGoogle;
+$('#reopen').onclick = () => $('#openGoogle').onclick();
+
+const SAMPLE = { ok: 'AIzaSyD4x9Qm2LkT7v0pR8sWnE1bH6cJ3fk3Qw', shape: 'https://aistudio.google.com/app/apikey', rejected: 'AIzaSyD4x9Qm2LkT7v0pR8sWnE1bH6cJ3fXXXX', offline: 'AIzaSyD4x9Qm2LkT7v0pR8sWnE1bH6cJ3fk3Qw' };
+const MSG = {
+  shape: 'That doesn\'t look like a key. On Google\'s page, tap <b>Copy</b> next to the key, not the page link.',
+  rejected: 'Google didn\'t accept this key. It may be incomplete. Copy it again and paste once more.',
+  offline: 'Couldn\'t reach Google. Check your internet and try again.',
+};
+function useKey(k) {
+  $('#toast').classList.remove('show');
+  const box = $('#pastebox'), v = $('#verdict');
+  box.className = 'pastebox filled';
+  $('#keyShown').textContent = k.length > 20 ? k.slice(0, 6) + '••••••••' + k.slice(-4) : k;
+  $('#keyNext').disabled = true;
+  if (result === 'shape') { box.classList.add('bad'); v.className = 'verdict bad'; v.innerHTML = MSG.shape; return; }
+  v.className = 'verdict'; v.innerHTML = '<span class="spin"></span><span>Checking with Google…</span>';
+  setTimeout(() => {
+    if (result === 'ok') { box.classList.add('ok'); v.className = 'verdict ok'; v.innerHTML = '✓ Key works'; $('#keyNext').disabled = false; }
+    else { box.classList.add('bad'); v.className = 'verdict bad'; v.innerHTML = MSG[result]; }
+  }, 1200);
+}
+$('#pasteBtn').onclick = () => useKey(SAMPLE[result]);
+$('#useFound').onclick = () => useKey(SAMPLE[result]);
+$('#keyInput').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) useKey(e.target.value.trim()); };
+$('#keyInput').onpaste = e => setTimeout(() => useKey(e.target.value.trim()), 0);
+$('#clearKey').onclick = () => { $('#pastebox').className = 'pastebox'; $('#verdict').innerHTML = ''; $('#keyInput').value = ''; $('#keyNext').disabled = true; };
+$('#keyNext').onclick = () => go(5);
+$('#s5 .btn').onclick = () => go(1);
+
+$$('#themeRow button').forEach(b => b.onclick = () => {
+  document.documentElement.dataset.theme = b.dataset.t;
+  $$('#themeRow button').forEach(x => x.classList.toggle('on', x === b));
+});
+$$('#jumpRow button').forEach(b => b.onclick = () => go(+b.dataset.s));
+$$('#resultRow button').forEach(b => b.onclick = () => {
+  result = b.dataset.r;
+  $$('#resultRow button').forEach(x => x.classList.toggle('on', x === b));
+  if ($('#pastebox').classList.contains('filled')) useKey(SAMPLE[result]);
+});
+go(1);
+</script>
+</body>
+</html>

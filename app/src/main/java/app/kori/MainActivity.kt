@@ -35,7 +35,7 @@ import app.kori.ui.SettingsScreen
 import app.kori.ui.Statement
 import app.kori.ui.KoriTheme
 import app.kori.ui.LockedScreen
-import app.kori.ui.SetupScreen
+import app.kori.ui.OnboardingScreen
 import app.kori.ui.Tab
 import app.kori.ui.TabHost
 import app.kori.data.KoriRepository
@@ -217,7 +217,7 @@ class MainActivity : FragmentActivity() {
             )
         }
         when (screen) {
-            Screen.SETUP -> SetupScreen(
+            Screen.SETUP -> OnboardingScreen(
                 repo.settings,
                 onRestore = { pickBackup.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
             ) { screen = Screen.CONVERSATION }
