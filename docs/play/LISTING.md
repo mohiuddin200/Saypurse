@@ -20,8 +20,8 @@ Upload `app/build/outputs/bundle/release/app-release.aab`. Bump `versionCode` in
 | Category | Finance |
 | Tags | Budget, Expense tracker, Personal finance |
 | Price | Free, no ads, no in-app purchases |
-| Privacy policy | https://mohiuddin200.github.io/Saypurse/privacy.html |
-| Website | https://github.com/mohiuddin200/Saypurse |
+| Privacy policy | https://saypurse.mohiuddin.me/privacy |
+| Website | https://saypurse.mohiuddin.me |
 | Contact email | *(required by Play: your developer email)* |
 
 ## Short description (80 max)

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy · Saypurse</title>
+<meta name="description" content="What Saypurse keeps on your phone, what it sends to the AI service you choose, and what it never does.">
+<link rel="canonical" href="https://saypurse.mohiuddin.me/privacy">
+<meta name="theme-color" content="#f5f6f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0c0e" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;650;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="nav scrolled">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="Saypurse home"><img src="/assets/icon-512.png" alt="" width="30" height="30">Saypurse</a>
+    <nav class="nav-links" aria-label="Site">
+      <a href="/#features">Features</a>
+      <a href="/privacy" aria-current="page">Privacy</a>
+      <a href="https://github.com/mohiuddin200/Saypurse">GitHub</a>
+    </nav>
+    <a class="btn btn-primary btn-sm" href="https://github.com/mohiuddin200/Saypurse/releases/latest">Download</a>
+  </div>
+</header>
+
+<main class="doc">
+  <article class="narrow">
+    <h1>Privacy Policy</h1>
+    <p class="meta">Effective 1 December 2026 · Saypurse for Android (<code>app.saypurse</code>)</p>
+    <p class="summary">Saypurse has no server and no accounts. What you save lives on your phone. To understand what you say, the app sends your words to an AI service you choose, using your own API key. This page explains exactly what leaves the phone, where it goes, and what stays.</p>
+
+    <h2>What stays on your phone</h2>
+    <ul>
+      <li>Your Entries (expenses, income, money given and received), People, Trips, categories and settings are stored only in the app's private storage on your device.</li>
+      <li>Your API keys are stored in the app's private storage and are only ever sent to the service they belong to.</li>
+      <li>Voice recordings are kept only until they are turned into text, then deleted.</li>
+      <li>Backups are files written to your phone (the Downloads folder, or the app's own folder on Android 8 and 9). They go elsewhere only if you choose to share them.</li>
+    </ul>
+
+    <h2>What is sent, and to whom</h2>
+    <p>Calls go straight from your phone to the service, with your key. There is no Saypurse server in between, and the developer never receives your data.</p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Service</th><th>When</th><th>What is sent</th></tr></thead>
+        <tbody>
+          <tr><td>Google Gemini<small>generativelanguage.googleapis.com</small></td><td>When you speak, and (without a DeepSeek key) when you type or speak a message</td><td>The voice recording, to turn it into text. Your message text with the context listed below.</td></tr>
+          <tr><td>DeepSeek<small>api.deepseek.com, or an address you set</small></td><td>When you add a DeepSeek key</td><td>Your message text with the context listed below.</td></tr>
+          <tr><td>Groq<small>api.groq.com</small></td><td>Only if you add a Groq key, when Gemini is busy</td><td>The voice recording, to turn it into text.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>So the AI can file what you say correctly, each message also carries a small amount of context: today's date, the name you entered, your category and income-source names, the names of your People, the last few lines of the conversation, your most recent saved Entries (so you can correct them), and any open Trips. Your full history is never sent. When you ask a question, the app works out the totals on the phone.</p>
+    <p>Each service handles this data under its own terms. On Google's <strong>free</strong> Gemini tier, Google may use what you send to improve its products. See the <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a>, the <a href="https://www.deepseek.com/en/privacy">DeepSeek privacy policy</a> and the <a href="https://groq.com/privacy-policy/">Groq privacy policy</a>.</p>
+
+    <h2>Permissions</h2>
+    <ul>
+      <li><strong>Microphone</strong>: to record what you say, only while you are telling Saypurse something.</li>
+      <li><strong>Internet</strong>: to reach the AI services above.</li>
+    </ul>
+
+    <h2>What Saypurse does not do</h2>
+    <ul>
+      <li>No analytics, crash reporting, advertising or tracking SDKs.</li>
+      <li>No account, sign-in or cloud sync.</li>
+      <li>No selling or sharing of your data with anyone.</li>
+    </ul>
+
+    <h2>Deleting your data</h2>
+    <p>Settings → <em>Delete all data</em> erases everything on the phone. Uninstalling the app does the same. Backup files you saved to Downloads stay until you delete them. For data already sent to an AI service, see that service's policy.</p>
+
+    <h2>Children</h2>
+    <p>Saypurse is not directed at children under 13.</p>
+
+    <h2>Changes</h2>
+    <p>If this policy changes, the new version will be posted on this page with a new effective date.</p>
+
+    <h2>Contact</h2>
+    <p>Questions or requests: open an issue at <a href="https://github.com/mohiuddin200/Saypurse/issues">github.com/mohiuddin200/Saypurse/issues</a>. Saypurse is open source, so you can also read exactly what it does in the code.</p>
+  </article>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Mohiuddin · MIT License</span>
+    <nav aria-label="Footer">
+      <a href="/">Saypurse home</a>
+      <a href="https://github.com/mohiuddin200/Saypurse">Source code</a>
+      <a href="https://mohiuddin.me">mohiuddin.me</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

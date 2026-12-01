@@ -5,3 +5,4 @@ local.properties
 .idea/
 /voice-lab/
 /secrets.env
+.vercel

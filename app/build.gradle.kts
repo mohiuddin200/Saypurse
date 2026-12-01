@@ -34,6 +34,8 @@ android {
     }
 
     buildTypes {
+        // Separate ID so the debug build (demo data, screenshots) installs beside the real app.
+        debug { applicationIdSuffix = ".debug" }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
