@@ -45,7 +45,7 @@ def amounts(key: str, text: str) -> list:
     req = urllib.request.Request(
         "https://api.deepseek.com/chat/completions", data=body, method="POST",
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
-                 "User-Agent": "kori-voice-lab/0.1"},
+                 "User-Agent": "saypurse-voice-lab/0.1"},
     )
     with urllib.request.urlopen(req, timeout=60) as r:
         content = json.loads(r.read())["choices"][0]["message"]["content"]

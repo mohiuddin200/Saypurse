@@ -6,7 +6,7 @@
 set -uo pipefail
 ADB=/data/android/sdk/platform-tools/adb
 
-NAME="kori-$(tr -dc 'a-z0-9' </dev/urandom | head -c 6)"
+NAME="saypurse-$(tr -dc 'a-z0-9' </dev/urandom | head -c 6)"
 PASS="$(tr -dc 'a-zA-Z0-9' </dev/urandom | head -c 10)"
 
 "$ADB" start-server >/dev/null 2>&1

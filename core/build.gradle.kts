@@ -27,8 +27,8 @@ tasks.register<JavaExec>("golden") {
     group = "verification"
     description = "Run the Utterance test set against DeepSeek"
     classpath = sourceSets["test"].runtimeClasspath
-    mainClass.set("app.kori.core.GoldenRunnerKt")
+    mainClass.set("app.saypurse.core.GoldenRunnerKt")
     workingDir = rootDir
     args = listOfNotNull(project.findProperty("only")?.toString())
-    if (project.hasProperty("gemini")) environment("KORI_AGENT", "gemini")
+    if (project.hasProperty("gemini")) environment("SAYPURSE_AGENT", "gemini")
 }

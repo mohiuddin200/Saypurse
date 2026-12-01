@@ -1,8 +1,8 @@
-# Kori — build plan
+# Saypurse — build plan
 
-Kori (কড়ি) is a voice-first, AI-agent money keeper for one person on one Android phone. You tell it in Bangla or English what happened with your money; it files it. Later you ask it what happened. Terms used here are defined in [CONTEXT.md](CONTEXT.md). The core architecture decision is [ADR 0001](docs/adr/0001-on-device-data-bring-your-own-key.md).
+Saypurse is a voice-first, AI-agent money keeper for one person on one Android phone. You tell it in Bangla or English what happened with your money; it files it. Later you ask it what happened. Terms used here are defined in [CONTEXT.md](CONTEXT.md). The core architecture decision is [ADR 0001](docs/adr/0001-on-device-data-bring-your-own-key.md).
 
-## What Kori is, in one screen
+## What Saypurse is, in one screen
 
 The home screen is the **Conversation**: a thread with the Agent and a big mic at the bottom (plus a text box). Everything happens there:
 
@@ -56,7 +56,7 @@ Phase 0 result (30 Nov 2026, 20 recordings of the Owner; `scripts/voice_lab.py`,
 | Android built-in (Google) | 0 results | Nothing recognised on the Owner's phone |
 | Gemini Flash | not measured | Overloaded (503) during the test; free tier only ~20 requests a day anyway |
 
-Kori treats speech-to-text as a swappable setting. Default: **Gemini Flash-Lite** (free tier, about 500 requests a day), falling back to **Groq Whisper** if Gemini is down or out of quota, and saving the Utterance as Pending if there is no internet.
+Saypurse treats speech-to-text as a swappable setting. Default: **Gemini Flash-Lite** (free tier, about 500 requests a day), falling back to **Groq Whisper** if Gemini is down or out of quota, and saving the Utterance as Pending if there is no internet.
 
 Caveat: on Gemini's free tier Google may use the audio to improve its products. The paid tier does not.
 
@@ -93,7 +93,7 @@ Caveat: on Gemini's free tier Google may use the audio to improve its products. 
 - Pending Utterances when offline.
 - The 50-Utterance test set, runnable from the command line against your key.
 
-**Done when:** you use Kori for every spend for a week, and the test set passes.
+**Done when:** you use Saypurse for every spend for a week, and the test set passes.
 
 ### Phase 2 — People and Statements
 - New-name prompt, Aliases, Merge, rename.

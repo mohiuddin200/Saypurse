@@ -68,7 +68,7 @@ Forget to note things? Turn on the **Gentle reminder** in Settings and pick a ti
 ### 🛡️ Private and safe
 - 🔐 Optional **fingerprint / PIN lock**.
 - 🔑 API keys are **encrypted with the Android Keystore**.
-- 💾 **Automatic weekly backup** to `Downloads/Kori`, plus *Back up now*, which you can share to Google Drive. Restore everything on a new phone in one tap.
+- 💾 **Automatic weekly backup** to `Downloads/Saypurse`, plus *Back up now*, which you can share to Google Drive. Restore everything on a new phone in one tap.
 - 📴 **Works offline.** No internet? Your words are kept as *Pending* and handled when you're back online.
 - 🧹 **Delete all data** whenever you want to start over.
 
@@ -151,7 +151,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 **Try it with demo data.** Debug builds include a demo loader that fills the app with made-up spending, people and a trip (this wipes whatever is in the debug app):
 
 ```bash
-adb shell am start -n app.saypurse.debug/app.kori.DemoActivity
+adb shell am start -n app.saypurse.debug/app.saypurse.DemoActivity
 ```
 
 ### Tests
@@ -228,6 +228,5 @@ The most valuable contribution is a **sentence Saypurse misunderstood**. Open an
 <div align="center">
 
 Made with ❤️ in Bangladesh.<br/>
-<sub>The project's code name is <b>Kori</b> (কড়ি), the cowrie shells once used as money in Bengal.</sub>
 
 </div>

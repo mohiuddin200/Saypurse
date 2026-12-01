@@ -94,7 +94,7 @@ def multipart(fields: dict, file_path: Path) -> tuple[bytes, str]:
 def build_request(engine: str, key: str, wav: Path, lang: str) -> urllib.request.Request:
     _, url, model = ENGINES[engine]
     # Groq's Cloudflare front rejects Python's default User-Agent (error 1010).
-    headers = {"User-Agent": "kori-voice-lab/0.1"}
+    headers = {"User-Agent": "saypurse-voice-lab/0.1"}
     if engine.startswith("gemini"):
         headers |= {"x-goog-api-key": key, "Content-Type": "application/json"}
         body = json.dumps({"contents": [{"parts": [
@@ -197,7 +197,7 @@ def main():
 
     engines = ["android"] + active
     stats = {e: {"cer": [], "num": []} for e in engines}
-    lines = ["# Kori voice test\n", "Lower error is better. **#** = every amount in the sentence came out right.\n"]
+    lines = ["# Saypurse voice test\n", "Lower error is better. **#** = every amount in the sentence came out right.\n"]
     for r in rows:
         lines.append(f"\n### {r['id']} · {r['ref'] or '(no reference typed)'}\n")
         lines.append("| Engine | Heard | Error | # |\n|---|---|---|---|")

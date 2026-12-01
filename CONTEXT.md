@@ -1,6 +1,6 @@
-# Kori
+# Saypurse
 
-Kori (কড়ি, the cowrie shells once used as money in Bengal) is a personal, voice-first money keeper for one person on one Android phone. You tell it in Bangla or English what happened with your money, and it records it; later you ask it what happened.
+Saypurse is a personal, voice-first money keeper for one person on one Android phone. You tell it in Bangla or English what happened with your money, and it records it; later you ask it what happened.
 
 ## Language
 
@@ -131,15 +131,15 @@ _Avoid_: Clarification, prompt, error
 ### The agent
 
 **Owner**:
-The one person whose money Kori keeps. There are no other users.
+The one person whose money Saypurse keeps. There are no other users.
 _Avoid_: User, account holder
 
 **Agent**:
-The AI side of Kori that turns Utterances into Drafts, answers Questions and asks Follow-ups. It runs on the Owner's own API key.
+The AI side of Saypurse that turns Utterances into Drafts, answers Questions and asks Follow-ups. It runs on the Owner's own API key.
 _Avoid_: Bot, assistant, AI model
 
 **Conversation**:
-The single running thread between the Owner and the Agent, and Kori's home screen. Entries, not the Conversation, are the record of truth.
+The single running thread between the Owner and the Agent, and Saypurse's home screen. Entries, not the Conversation, are the record of truth.
 _Avoid_: Chat, feed, timeline
 
 **Quick Capture**:
@@ -147,5 +147,5 @@ Speaking an Utterance from the home-screen widget or Quick Settings tile and app
 _Avoid_: Widget mode, shortcut
 
 **Backup**:
-A single file holding all of the Owner's Entries, People, Categories and Sources, from which Kori can be fully restored.
+A single file holding all of the Owner's Entries, People, Categories and Sources, from which Saypurse can be fully restored.
 _Avoid_: Export (that is a Statement), sync, snapshot

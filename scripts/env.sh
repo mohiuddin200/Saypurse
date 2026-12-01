@@ -5,4 +5,4 @@ export GRADLE_USER_HOME=/data/android/gradle-home
 export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
 
 # Release signing key (kept outside the repo; back it up somewhere safe)
-export KORI_SIGNING=/data/android/keys/kori-signing.properties
+export SAYPURSE_SIGNING=/data/android/keys/kori-signing.properties

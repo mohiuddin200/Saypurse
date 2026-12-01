@@ -8,11 +8,11 @@ plugins {
 }
 
 android {
-    namespace = "app.kori"
+    namespace = "app.saypurse"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.saypurse" // Store ID, permanent once on Play. The Kotlin package stays app.kori.
+        applicationId = "app.saypurse" // Store ID, permanent once on Play.
         minSdk = 26
         targetSdk = 36
         versionCode = 6
@@ -20,7 +20,7 @@ android {
     }
 
     // The release key lives outside the repo (see scripts/env.sh). Without it, release builds stay unsigned.
-    val signingFile = file(System.getenv("KORI_SIGNING") ?: "/data/android/keys/kori-signing.properties")
+    val signingFile = file(System.getenv("SAYPURSE_SIGNING") ?: "/data/android/keys/kori-signing.properties")
     val signing = Properties().apply { if (signingFile.exists()) signingFile.inputStream().use { load(it) } }
     signingConfigs {
         if (signing.isNotEmpty()) {
