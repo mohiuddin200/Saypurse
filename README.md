@@ -91,7 +91,7 @@ A **home-screen widget** and a **Quick Settings tile** let you record *"rickshaw
 > Saypurse isn't on the Play Store yet. Android warns about any app installed from outside the store; that's expected. The full source code is right here if you want to check it or build it yourself.
 
 ### 2. Get your free AI key (about one minute)
-On first launch, Saypurse asks for an API key. Each key has a **"Get your key ↗"** button that opens the exact page where the key is made, plus a **Paste** button.
+On first launch, Saypurse walks you through it in a few short screens: what a key is, a **Get my free key** button that opens the exact page where it's made, then a **Paste** screen. Only the Gemini key is needed to start; DeepSeek and Groq can be added later in **Settings**.
 
 | Key | Needed? | What it does | Cost | Where to get it |
 |---|---|---|---|---|
@@ -99,7 +99,7 @@ On first launch, Saypurse asks for an API key. Each key has a **"Get your key �
 | **DeepSeek** | Optional | Understands you, with no daily limit | Very low cost (pay as you go) | [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys) |
 | **Groq** | Optional | A free backup for the mic when Gemini is busy | Free | [console.groq.com/keys](https://console.groq.com/keys) |
 
-**Getting the Gemini key:** tap *Get your Gemini key ↗* → sign in with your Google account → tap **Create API key** → **Copy** → come back to Saypurse and tap **Paste**. Saypurse checks the key before saving it.
+**Getting the Gemini key:** tap *Get my free key* → sign in with your Google account → tap **Create API key** → **Copy** → come back to Saypurse. It spots the copied key and offers to use it (or tap **Paste**), then checks it with Google before saving.
 
 #### How far does the free plan go?
 With only a Gemini key, Saypurse runs on Google's free tier. Each voice note uses two requests (one to hear, one to understand) and a typed message uses one. Google sets the daily limit and changes it from time to time; at the time of writing it's a few hundred requests a day, which is plenty for personal use. If you ever run out, Saypurse shows a friendly card and you can continue the next day, or add a DeepSeek key to remove the limit.
