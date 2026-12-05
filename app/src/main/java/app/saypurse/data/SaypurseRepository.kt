@@ -35,7 +35,6 @@ import app.saypurse.core.TripItem
 import app.saypurse.core.TripStart
 import app.saypurse.core.settleUp
 import app.saypurse.core.shareOf
-import app.saypurse.core.shares
 import app.saypurse.core.tripBalances
 import app.saypurse.core.tripTotal
 import java.time.YearMonth
@@ -326,10 +325,24 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
             recentTurns = recent.filter { it.text.isNotBlank() && it.state !in setOf("review", "discarded") }
                 .takeLast(10).map { Turn(it.fromOwner, it.text) },
             openDraft = open?.draftJson?.let { draftJson.decodeFromString(draftSerializer, it) },
-            savedEntries = dao.recentEntries(40).map { it.toSaved() },
+            savedEntries = savedForCorrections(),
             trips = openTrips.map { TripInfo(it.name, membersOf(it).filter { m -> m != ME }) },
             activeTrip = openTrips.firstOrNull { it.id == activeTripId.value }?.name,
         )
+    }
+
+    /**
+     * The 40 newest Entries, then each Person's own newest ones that aren't among them, so "change Rafi's 500
+     * to 600" still finds Rafi's Entry when it's older than the last 40 things said.
+     */
+    private suspend fun savedForCorrections(): List<SavedEntry> {
+        val recent = dao.recentEntries(40)
+        val seen = recent.map { it.entry.id }.toSet()
+        val older = dao.personEntriesNow().filter { it.entry.id !in seen }
+            .groupBy { it.entry.personId }.values.flatMap { it.take(PER_PERSON) }
+            .sortedWith(compareByDescending<EntryWithPerson> { it.entry.createdAt }.thenByDescending { it.entry.id })
+            .take(MAX_OLDER_PERSON)
+        return (recent + older).map { it.toSaved() }
     }
 
     fun tripItemsOf(m: MessageRow): List<TripItem> =
@@ -414,6 +427,9 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
         if (problem != null) dao.insert(MessageRow(fromOwner = false, text = problem, type = "error"))
         return problem
     }
+
+    /** Deletes a Person, their whole khata and their Aliases. Can't be undone. */
+    suspend fun deletePerson(id: Long) = dao.removePerson(id)
 
     suspend fun mergePeople(fromId: Long, intoId: Long) {
         val from = dao.person(fromId) ?: return
@@ -595,7 +611,7 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
         val note = "${t.name} trip"
         val mine = view.expenses.filter { !it.payment }.groupBy { YearMonth.from(LocalDate.parse(it.date)) }
             .mapNotNull { (_, xs) ->
-                val share = xs.sumOf { it.shares()[ME] ?: 0 }
+                val share = shareOf(ME, xs, view.members)
                 if (share == 0L) null
                 else EntryRow(kind = "expense", amount = share, date = xs.maxOf { it.date }, label = "Trips", note = "$note, your share") to null
             }
@@ -706,6 +722,9 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
     }
 }
 
+private const val PER_PERSON = 8
+private const val MAX_OLDER_PERSON = 120
+
 val Kind.dbName: String
     get() = when (this) {
         Kind.EXPENSE -> "expense"
@@ -718,7 +737,7 @@ data class TripView(val row: TripRow, val members: List<String>, val expenses: L
     val balances: List<MemberBalance> by lazy { tripBalances(members, expenses) }
     val settle: List<Transfer> by lazy { settleUp(balances) }
     val total: Long get() = tripTotal(expenses)
-    val myShare: Long get() = shareOf(ME, expenses)
+    val myShare: Long get() = shareOf(ME, expenses, members)
     val myNet: Long get() = balances.firstOrNull { it.name == ME }?.net ?: 0
     /** First to last day with spending (or the start day). */
     val days: Pair<String, String> get() {

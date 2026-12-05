@@ -248,6 +248,7 @@ class MainActivity : FragmentActivity() {
                     PeopleScreen(
                         people = people,
                         open = { id -> personId = id; personFrom = Screen.PEOPLE; screen = Screen.PERSON },
+                        onDelete = { id -> app.scope.launch { repo.deletePerson(id) } },
                         openSettings = { settingsFrom = Screen.PEOPLE; screen = Screen.SETTINGS },
                     )
                 }
@@ -282,6 +283,11 @@ class MainActivity : FragmentActivity() {
                         onMerge = { into ->
                             app.scope.launch { repo.mergePeople(pl.person.id, into) }
                             personId = into
+                        },
+                        onDelete = {
+                            val id = pl.person.id
+                            screen = personFrom
+                            app.scope.launch { repo.deletePerson(id) }
                         },
                         onBack = { screen = personFrom },
                     )

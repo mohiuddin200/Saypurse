@@ -52,7 +52,7 @@ import app.saypurse.core.Direction
 import app.saypurse.core.DraftEntry
 import app.saypurse.core.Kind
 import app.saypurse.core.ME
-import app.saypurse.core.shares
+import app.saypurse.core.shareOf
 import app.saypurse.data.EntryWithPerson
 import app.saypurse.data.TripView
 import app.saypurse.data.toSaved
@@ -66,7 +66,7 @@ private enum class Show(val label: String) { ALL("All"), SPENT("Spent"), INCOME(
 
 /** The Owner's share so far of an open Trip, in one month. */
 internal fun shareIn(v: TripView, month: YearMonth): Long =
-    v.expenses.filter { !it.payment && YearMonth.from(LocalDate.parse(it.date)) == month }.sumOf { it.shares()[ME] ?: 0 }
+    shareOf(ME, v.expenses.filter { YearMonth.from(LocalDate.parse(it.date)) == month }, v.members)
 
 /**
  * One month of Entries, for checking and fixing by hand: what went out and came in, by Category,

@@ -89,4 +89,32 @@ class ParseReplyTest {
         assertEquals("2026-11-21", r.query!!.from)
         assertEquals("2026-11-27", r.query!!.to)
     }
+
+    private val withRafi = ctx.copy(
+        savedEntries = listOf(
+            SavedEntry(7, DraftEntry(Kind.PERSON, 500, "2026-11-20", person = "Rafi", direction = Direction.GAVE)),
+        ),
+    )
+
+    @Test
+    fun `a correction to a Person's Entry keeps them on the khata`() {
+        val r = parseReply(
+            """{"type":"correction","message":"Change Rafi's 500 to 600?","changes":[{"id":7,"after":
+                {"kind":"person","amount":600,"date":"2026-11-20","person":"rafi","direction":"gave"}}]}""", withRafi,
+        )
+        assertEquals(ReplyType.CORRECTION, r.type)
+        val after = r.changes.single().after!!
+        assertEquals(600, after.amount)
+        assertEquals("Rafi", after.person)
+    }
+
+    @Test
+    fun `changes sent as a plain reply still become a correction`() {
+        val r = parseReply(
+            """{"type":"reply","message":"Updated Rafi's amount","changes":[{"id":7,"after":
+                {"kind":"person","amount":600,"date":"2026-11-20","person":"Rafi","direction":"gave"}}]}""", withRafi,
+        )
+        assertEquals(ReplyType.CORRECTION, r.type)
+        assertEquals(7, r.changes.single().id)
+    }
 }

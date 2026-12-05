@@ -60,7 +60,7 @@ class LedgerTest {
     fun `the Owner owing someone is a negative balance`() {
         val l = Ledger.of(listOf(t(2000, Direction.RECEIVED, "2026-11-01")))
         assertEquals(-2000, l.balance)
-        assertEquals("You owe Tanvir", describeBalance(l.balance, "Tanvir"))
+        assertEquals("You will give to Tanvir", describeBalance(l.balance, "Tanvir"))
     }
 
     @Test

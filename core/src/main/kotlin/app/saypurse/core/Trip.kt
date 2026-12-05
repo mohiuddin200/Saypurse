@@ -46,25 +46,52 @@ data class MemberBalance(val name: String, val paid: Long, val share: Long) {
 /** One payment that settles up part of a Trip: [from] pays [to]. */
 data class Transfer(val from: String, val to: String, val amount: Long)
 
+/**
+ * Each person's share of [expenses] in whole Taka, rounded once for the whole set rather than per expense,
+ * so leftover Taka don't keep landing on the same people. Shares are added up exactly (as fractions), then
+ * floored; the Taka still missing go one each to the biggest remainders, ties by [order] (then first seen).
+ * The result always adds up to the sum of the amounts.
+ */
+fun fairShares(expenses: List<TripExpense>, order: List<String> = emptyList()): Map<String, Long> {
+    val xs = expenses.filter { it.split.isNotEmpty() }
+    if (xs.isEmpty()) return emptyMap()
+    // Common denominator: every share amount / n is a whole number of 1/unit Taka.
+    val unit = xs.map { it.split.size.toLong() }.distinct().fold(1L) { a, b -> a / gcd(a, b) * b }
+    val exact = LinkedHashMap<String, Long>()
+    order.forEach { exact[it] = 0 }
+    xs.forEach { x ->
+        val each = x.amount * (unit / x.split.size)
+        x.split.forEach { p -> exact[p] = (exact[p] ?: 0) + each }
+    }
+    val out = LinkedHashMap<String, Long>()
+    exact.forEach { (p, u) -> out[p] = Math.floorDiv(u, unit) }
+    var missing = xs.sumOf { it.amount } - out.values.sum()
+    val rank = exact.keys.withIndex().associate { (i, p) -> p to i }
+    exact.keys.sortedWith(compareByDescending<String> { Math.floorMod(exact[it]!!, unit) }.thenBy { rank[it] })
+        .forEach { p -> if (missing > 0) { out[p] = out[p]!! + 1; missing-- } }
+    return out
+}
+
+private tailrec fun gcd(a: Long, b: Long): Long = if (b == 0L) a else gcd(b, a % b)
+
 /** Balances for every Member, in [members] order (anyone in an expense but not in [members] comes last). */
 fun tripBalances(members: List<String>, expenses: List<TripExpense>): List<MemberBalance> {
     val paid = LinkedHashMap<String, Long>()
-    val share = LinkedHashMap<String, Long>()
-    members.forEach { paid[it] = 0; share[it] = 0 }
+    members.forEach { paid[it] = 0 }
     expenses.forEach { x ->
         paid[x.payer] = (paid[x.payer] ?: 0) + x.amount
-        share.putIfAbsent(x.payer, 0)
-        x.shares().forEach { (p, v) -> share[p] = (share[p] ?: 0) + v; paid.putIfAbsent(p, 0) }
+        x.split.forEach { paid.putIfAbsent(it, 0) }
     }
+    val share = fairShares(expenses, paid.keys.toList())
     return paid.keys.map { MemberBalance(it, paid[it] ?: 0, share[it] ?: 0) }
 }
 
 /** Real spending on the Trip: everything but Trip Payments. */
 fun tripTotal(expenses: List<TripExpense>): Long = expenses.filter { !it.payment }.sumOf { it.amount }
 
-/** One Member's share of the real spending (Trip Payments left out). */
-fun shareOf(member: String, expenses: List<TripExpense>): Long =
-    expenses.filter { !it.payment }.sumOf { it.shares()[member] ?: 0 }
+/** One Member's share of the real spending (Trip Payments left out), rounded the same way as [tripBalances]. */
+fun shareOf(member: String, expenses: List<TripExpense>, members: List<String> = emptyList()): Long =
+    fairShares(expenses.filter { !it.payment }, members)[member] ?: 0
 
 /**
  * The fewest payments that bring everyone to zero: the one who owes most pays the one owed most, again and again.

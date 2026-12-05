@@ -39,6 +39,30 @@ class TripTest {
     }
 
     @Test
+    fun `leftover Taka are rounded once per trip, not piled on the first people every time`() {
+        val four = listOf(ME, "Akash", "Aqib", "Shakil")
+        val xs = listOf(
+            x(30, split = four - ME),
+            x(410, split = four),
+            x(70, payer = "Aqib", split = four),
+        )
+        val b = tripBalances(four, xs).associate { it.name to it.net }
+        assertEquals(mapOf(ME to 320L, "Akash" to -130L, "Aqib" to -60L, "Shakil" to -130L), b)
+        assertEquals(120, shareOf(ME, xs, four))
+        assertEquals(
+            listOf(Transfer("Akash", ME, 130), Transfer("Shakil", ME, 130), Transfer("Aqib", ME, 60)),
+            settleUp(tripBalances(four, xs)),
+        )
+    }
+
+    @Test
+    fun `fair shares always add up to the spending`() {
+        val xs = listOf(x(1001), x(7, split = six - "Tania"), x(5, payer = "Rahim", split = listOf("Sumi", "Nabil", "Tania")))
+        val s = fairShares(xs, six)
+        assertEquals(1013, s.values.sum())
+    }
+
+    @Test
     fun `a trip payment moves the balance but not the spending`() {
         val two = listOf(ME, "Rahim")
         val xs = listOf(x(1000, split = two), x(500, payer = "Rahim", split = listOf(ME), payment = true))
