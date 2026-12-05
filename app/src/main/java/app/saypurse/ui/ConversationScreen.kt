@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Luggage
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.MicOff
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Receipt
 import androidx.compose.material3.AlertDialog
@@ -113,6 +114,8 @@ class ConversationState(
     val busy: Boolean,
     val offline: Boolean,
     val recordingSeconds: Int?,
+    /** Recording, but muted: the Owner is getting their words ready. */
+    val micMuted: Boolean = false,
     /** How loud the voice is right now, 0..1, while recording. */
     val micLevel: () -> Float,
     val categories: List<String>,
@@ -138,6 +141,8 @@ class ConversationActions(
     val toggleMic: () -> Unit,
     /** Stops recording and throws it away. */
     val cancelMic: () -> Unit,
+    /** Mutes or unmutes the mic mid-recording, keeping what was already said. */
+    val toggleMute: () -> Unit,
     val approve: (Long) -> Unit,
     val discard: (Long) -> Unit,
     val editDraft: (Long, List<DraftEntry>) -> Unit,
@@ -291,6 +296,7 @@ fun ConversationScreen(s: ConversationState, a: ConversationActions) {
                         verticalArrangement = Arrangement.spacedBy(4.dp + 14.dp * t, Alignment.CenterVertically),
                     ) {
                         val prompt = when {
+                            recording && s.micMuted -> "Muted"
                             recording -> "Listening…"
                             review != null -> "Is this right?"
                             s.busy -> "Got it…"
@@ -328,10 +334,30 @@ fun ConversationScreen(s: ConversationState, a: ConversationActions) {
                                     ) { Icon(Icons.Default.Close, "Cancel", tint = c.text, modifier = Modifier.size(22.dp)) }
                                     Text("Cancel", color = c.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                                 }
+                                // Mute: stop, get the words ready, unmute and carry on in the same recording.
+                                val muteLabel = if (s.micMuted) "Unmute" else "Mute"
+                                Column(
+                                    Modifier.align(Alignment.CenterEnd).padding(end = 28.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Box(
+                                        Modifier.size(48.dp).clip(CircleShape)
+                                            .background(if (s.micMuted) c.accent else c.neutralSoft)
+                                            .clickable(role = Role.Button, onClickLabel = muteLabel, onClick = a.toggleMute),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            if (s.micMuted) Icons.Outlined.MicOff else Icons.Outlined.Mic, muteLabel,
+                                            tint = if (s.micMuted) c.onAccent else c.text, modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                    Text(muteLabel, color = c.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                                }
                             }
                         }
                         if (textAlpha > 0f) {
                             val hint = when {
+                                recording && s.micMuted -> "Muted · tap Unmute when you're ready · ${s.recordingSeconds}s"
                                 recording -> "Tap again when you're done · ${s.recordingSeconds}s"
                                 review != null -> "Tap the words to fix them before they're sent"
                                 activeTrip != null -> "Adding to ${activeTrip.row.name}. Say “just for me” for your own."
