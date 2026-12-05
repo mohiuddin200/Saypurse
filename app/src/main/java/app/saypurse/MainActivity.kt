@@ -67,6 +67,8 @@ class MainActivity : FragmentActivity() {
     /** Which tab Back goes to from Settings. */
     private var settingsFrom by mutableStateOf(Screen.CONVERSATION)
     private var recordingSeconds by mutableStateOf<Int?>(null)
+    /** The mic is muted mid-recording: the timer stops and nothing heard is kept until unmuted. */
+    private var micMuted by mutableStateOf(false)
     private var month by mutableStateOf(YearMonth.now())
     private var tripId by mutableStateOf<Long?>(null)
     /** Where Back goes from a Trip page. */
@@ -366,6 +368,7 @@ class MainActivity : FragmentActivity() {
                     busy = busy,
                     offline = offline,
                     recordingSeconds = recordingSeconds,
+                    micMuted = micMuted,
                     micLevel = { recorder.level },
                     categories = categories.map { it.name },
                     sources = sources.map { it.name },
@@ -385,6 +388,7 @@ class MainActivity : FragmentActivity() {
                     send = { t -> app.scope.launch { repo.sendText(t) } },
                     toggleMic = { if (recordingSeconds == null) startRecordingWithPermission() else stopRecording() },
                     cancelMic = { cancelRecording() },
+                    toggleMute = { if (recordingSeconds != null) { micMuted = !micMuted; recorder.muted = micMuted } },
                     approve = { id -> app.scope.launch { repo.approve(id) } },
                     discard = { id -> app.scope.launch { repo.discard(id) } },
                     editDraft = { id, entries -> app.scope.launch { repo.editDraft(id, entries) } },
@@ -455,10 +459,12 @@ class MainActivity : FragmentActivity() {
         val dir = File(filesDir, "utterances").apply { mkdirs() }
         recordingFile = File(dir, "${System.currentTimeMillis()}.wav")
         recorder.start()
+        micMuted = false
         recordingSeconds = 0
         ticker = lifecycleScope.launch {
             while (true) {
                 delay(1000)
+                if (micMuted) continue
                 val s = (recordingSeconds ?: break) + 1
                 recordingSeconds = s
                 if (s >= MAX_SECONDS) {
@@ -472,6 +478,7 @@ class MainActivity : FragmentActivity() {
         val file = recordingFile ?: return
         ticker?.cancel()
         val seconds = recorder.stop(file)
+        micMuted = false
         recordingSeconds = null
         recordingFile = null
         if (seconds < 0.6) {
@@ -494,6 +501,7 @@ class MainActivity : FragmentActivity() {
         ticker?.cancel()
         recorder.stop(file)
         file.delete()
+        micMuted = false
         recordingSeconds = null
         recordingFile = null
     }

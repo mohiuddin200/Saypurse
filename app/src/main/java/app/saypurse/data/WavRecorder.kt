@@ -17,6 +17,12 @@ class WavRecorder {
     private var worker: Thread? = null
     @Volatile private var running = false
 
+    /**
+     * Muted: the mic stays open but what it hears is dropped, so the Owner can stop, think and pick up
+     * again in the same recording. Nothing said while muted is kept or sent.
+     */
+    @Volatile var muted = false
+
     /** How loud the last moment was, 0..1, for the listening animation. */
     @Volatile var level: Float = 0f
         private set
@@ -45,6 +51,7 @@ class WavRecorder {
             AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minBuf * 4
         )
         pcm.reset()
+        muted = false
         voicedSeconds = 0.0
         floorDb = QUIET_ROOM_DB
         smoothDb = -90.0
@@ -55,7 +62,9 @@ class WavRecorder {
             val buf = ByteArray(minBuf)
             while (running) {
                 val n = rec.read(buf, 0, buf.size)
-                if (n > 0) {
+                if (n > 0 && muted) {
+                    level = 0f
+                } else if (n > 0) {
                     synchronized(pcm) { pcm.write(buf, 0, n) }
                     level = rms(buf, n)
                     countVoice(n)
@@ -67,6 +76,7 @@ class WavRecorder {
     /** Stops recording and writes [out]. Returns the length in seconds. */
     fun stop(out: File): Double {
         running = false
+        muted = false
         level = 0f
         worker?.join()
         record?.run { stop(); release() }

@@ -55,13 +55,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -130,6 +133,8 @@ class QuickCaptureActivity : ComponentActivity() {
     private var step by mutableStateOf<Step>(Step.Listening)
     private var saved by mutableStateOf(false)
     private var seconds by mutableIntStateOf(0)
+    /** Muted mid-recording: the timer stops and nothing heard is kept until unmuted. */
+    private var muted by mutableStateOf(false)
     /** Set when the sheet should slide away; the activity finishes once it has. */
     private var closing by mutableStateOf(false)
     private val recorder = WavRecorder()
@@ -195,12 +200,14 @@ class QuickCaptureActivity : ComponentActivity() {
         val dir = File(filesDir, "utterances").apply { mkdirs() }
         file = File(dir, "${System.currentTimeMillis()}.wav")
         recorder.start()
+        muted = false
         seconds = 0
         step = Step.Listening
         ticker = lifecycleScope.launch {
             while (true) {
                 delay(1000)
                 if (step !is Step.Listening) break
+                if (muted) continue
                 seconds++
                 if (seconds >= 90) { stopAndSend(); break }
             }
@@ -211,6 +218,7 @@ class QuickCaptureActivity : ComponentActivity() {
     private fun stopRecording(): Boolean {
         val f = file ?: return false
         ticker?.cancel()
+        muted = false
         val secs = recorder.stop(f)
         if (secs < 0.6) {
             f.delete()
@@ -255,6 +263,13 @@ class QuickCaptureActivity : ComponentActivity() {
                 else -> Step.Result(owner.text, reply)
             }
         }
+    }
+
+    /** Mute: stop, get the words ready, unmute and carry on in the same recording. */
+    private fun toggleMute() {
+        if (step !is Step.Listening) return
+        muted = !muted
+        recorder.muted = muted
     }
 
     /** ✕ while listening: stop and throw the recording away, at once. */
@@ -355,6 +370,9 @@ class QuickCaptureActivity : ComponentActivity() {
                     Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp), contentAlignment = Alignment.Center) {
                         Box(Modifier.size(width = 36.dp, height = 4.dp).clip(CircleShape).background(c.border))
                     }
+                    // The sheet is a plain Column, not a Surface, so text without its own color would
+                    // fall back to black: unreadable on the dark sheet (e.g. an API error message).
+                    CompositionLocalProvider(LocalContentColor provides c.text) {
                     AnimatedContent(
                         targetState = step,
                         contentKey = { it::class },
@@ -371,6 +389,7 @@ class QuickCaptureActivity : ComponentActivity() {
                                 is Step.Message -> Done(s.text)
                             }
                         }
+                    }
                     }
                 }
             }
@@ -438,6 +457,11 @@ class QuickCaptureActivity : ComponentActivity() {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 VoiceOrb(OrbMode.LISTENING, level = { recorder.level }, size = 96.dp, onClick = { stopAndSend() })
             }
+            RoundAction(
+                if (muted) Icons.Default.MicOff else Icons.Default.Mic, if (muted) "Unmute" else "Mute",
+                filled = muted,
+            ) { toggleMute() }
+            Spacer(Modifier.width(12.dp))
             RoundAction(Icons.Default.Check, "Done", filled = true) { stopAndSend() }
         }
     }
@@ -449,9 +473,12 @@ class QuickCaptureActivity : ComponentActivity() {
         val pulse = rememberInfiniteTransition(label = "rec")
         val a by pulse.animateFloat(1f, 0.25f, infiniteRepeatable(tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "a")
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).graphicsLayer { alpha = a }.clip(CircleShape).background(Color(0xFFFF4D4D)))
+            Box(
+                Modifier.size(10.dp).graphicsLayer { alpha = if (muted) 1f else a }.clip(CircleShape)
+                    .background(if (muted) c.muted else Color(0xFFFF4D4D)),
+            )
             Spacer(Modifier.width(8.dp))
-            Text("Recording", color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (muted) "Muted · tap Unmute when you're ready" else "Recording", color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
             Text("%d:%02d".format(seconds / 60, seconds % 60), color = c.muted, fontSize = 13.sp)
         }
