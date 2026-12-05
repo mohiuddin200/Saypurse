@@ -104,6 +104,17 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
         }
     }
 
+    /**
+     * Clear the Conversation: every message goes, with any Draft not yet saved and any recording
+     * still waiting. Entries, People and Trips stay exactly as they are.
+     */
+    suspend fun clearConversation() = withContext(Dispatchers.IO) {
+        lock.withLock {
+            dao.audioPaths().forEach { File(it).delete() }
+            dao.clearMessages()
+        }
+    }
+
     suspend fun seedLabels() {
         if (dao.labelsNow("expense").isEmpty()) {
             dao.insertLabels(STARTER_CATEGORIES.mapIndexed { i, n -> LabelRow("expense", n, i) })

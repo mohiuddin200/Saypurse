@@ -270,6 +270,7 @@ interface SaypurseDao {
     @Query("DELETE FROM aliases") suspend fun clearAliases()
     @Query("DELETE FROM labels") suspend fun clearLabels()
     @Query("DELETE FROM messages") suspend fun clearMessages()
+    @Query("SELECT audioPath FROM messages WHERE audioPath IS NOT NULL") suspend fun audioPaths(): List<String>
     @Insert suspend fun insertPeople(rows: List<PersonRow>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAliases(rows: List<AliasRow>)
 

@@ -48,6 +48,7 @@ fun SettingsScreen(
     lastBackup: String,
     onBackupNow: () -> Unit,
     onRestore: () -> Unit,
+    onClearConversation: () -> Unit,
     onDeleteAll: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -60,6 +61,7 @@ fun SettingsScreen(
     var widgetTotals by remember { mutableStateOf(settings.widgetTotals) }
     val context = LocalContext.current
     var confirmDeleteAll by remember { mutableStateOf(false) }
+    var confirmClearChat by remember { mutableStateOf(false) }
     var reminderOn by remember { mutableStateOf(settings.reminderOn) }
     var reminderMinute by remember { mutableStateOf(settings.reminderMinute) }
     var notifyBlocked by remember { mutableStateOf(false) }
@@ -200,6 +202,15 @@ fun SettingsScreen(
                 SaypurseCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
+                            "Clears the conversation. Your entries, people and trips stay.",
+                            color = c.muted, fontSize = 13.sp, lineHeight = 18.sp,
+                        )
+                        SecondaryButton("Clear conversation", { confirmClearChat = true }, Modifier.fillMaxWidth(), height = 46.dp)
+                    }
+                }
+                SaypurseCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
                             "Deletes every entry, person, trip and the whole conversation from this phone. " +
                                 "Your name, API keys and backup files stay.",
                             color = c.muted, fontSize = 13.sp, lineHeight = 18.sp,
@@ -215,6 +226,25 @@ fun SettingsScreen(
         BottomAction {
             PrimaryButton("Save", { save(); onBack() }, Modifier.fillMaxWidth())
         }
+    }
+
+    if (confirmClearChat) {
+        AlertDialog(
+            onDismissRequest = { confirmClearChat = false },
+            title = { Text("Clear the conversation?") },
+            text = {
+                Text(
+                    "Every message goes, along with any draft you haven't saved yet. " +
+                        "Your entries, people and trips stay. This can't be undone.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmClearChat = false; save(); onClearConversation() }) {
+                    Text("Clear", color = c.negative, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmClearChat = false }) { Text("Cancel", color = c.muted) } },
+        )
     }
 
     if (confirmDeleteAll) {
