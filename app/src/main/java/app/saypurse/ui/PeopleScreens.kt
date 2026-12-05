@@ -36,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -48,9 +50,15 @@ import kotlin.math.abs
 
 /** Everyone the Owner has money history with, biggest Balance first, under the running totals. */
 @Composable
-fun PeopleScreen(people: List<PersonLedger>, open: (Long) -> Unit, openSettings: () -> Unit) {
+fun PeopleScreen(
+    people: List<PersonLedger>,
+    open: (Long) -> Unit,
+    onDelete: (Long) -> Unit,
+    openSettings: () -> Unit,
+) {
     val c = Saypurse.colors
     var query by remember { mutableStateOf("") }
+    var deleting by remember { mutableStateOf<PersonLedger?>(null) }
     val shown = if (query.isBlank()) people else people.filter { it.person.name.contains(query.trim(), ignoreCase = true) }
 
     SaypurseScreen {
@@ -84,16 +92,45 @@ fun PeopleScreen(people: List<PersonLedger>, open: (Long) -> Unit, openSettings:
                 )
             }
             item { Totals(people) }
-            items(shown, key = { it.person.id }) { pl -> PersonRow(pl) { open(pl.person.id) } }
+            items(shown, key = { it.person.id }) { pl ->
+                PersonRow(pl, onClick = { open(pl.person.id) }, onDelete = { deleting = pl })
+            }
             if (shown.isEmpty()) {
                 item { Text("No one called “${query.trim()}”.", color = c.muted, modifier = Modifier.padding(8.dp)) }
             }
             item { Spacer(Modifier.height(12.dp)) }
         }
     }
+
+    deleting?.let { pl ->
+        DeletePersonDialog(pl, onConfirm = { onDelete(pl.person.id); deleting = null }, onDismiss = { deleting = null })
+    }
 }
 
-/** Owed to you / You owe / Net, across everyone. */
+/** Asks before a Person and their whole khata go for good. */
+@Composable
+private fun DeletePersonDialog(pl: PersonLedger, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val c = Saypurse.colors
+    val name = pl.person.name
+    val n = pl.ledger.lines.size
+    val b = pl.ledger.balance
+    val balance = if (b == 0L) "" else " ${describeBalance(b, name)} ${taka(abs(b))}."
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Delete $name?") },
+        text = {
+            Text(
+                "$name and ${if (n == 1) "their 1 entry" else "all $n of their entries"} will be deleted. " +
+                    "This can't be undone.$balance",
+                color = c.muted, fontSize = 14.sp,
+            )
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Delete", color = c.negative) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = c.muted) } },
+    )
+}
+
+/** You will get / You will give / Net, across everyone. */
 @Composable
 private fun Totals(people: List<PersonLedger>) {
     val c = Saypurse.colors
@@ -102,9 +139,9 @@ private fun Totals(people: List<PersonLedger>) {
     val net = owed - owe
     SaypurseCard(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().height(76.dp).padding(vertical = 14.dp)) {
-            Total("Owed to you", taka(owed), c.positive)
+            Total("You will get", taka(owed), c.positive)
             VerticalDivider(color = c.border)
-            Total("You owe", taka(owe), c.negative)
+            Total("You will give", taka(owe), c.negative)
             VerticalDivider(color = c.border)
             Total("Net", (if (net > 0) "+" else if (net < 0) "−" else "") + taka(abs(net)), c.text)
         }
@@ -120,32 +157,43 @@ private fun androidx.compose.foundation.layout.RowScope.Total(label: String, val
 }
 
 @Composable
-private fun PersonRow(pl: PersonLedger, onClick: () -> Unit) {
+private fun PersonRow(pl: PersonLedger, onClick: () -> Unit, onDelete: () -> Unit) {
     val c = Saypurse.colors
+    val haptics = LocalHapticFeedback.current
+    var menu by remember { mutableStateOf(false) }
     val b = pl.ledger.balance
     val state = when {
-        b > 0 -> "Owes you"
-        b < 0 -> "You owe"
+        b > 0 -> "You will get"
+        b < 0 -> "You will give"
         else -> "Settled"
     }
     val last = pl.ledger.lines.lastOrNull()?.txn?.date?.let(::dayLabel)
-    SaypurseCard(Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(
-            Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+    Box {
+        SaypurseCard(
+            Modifier.fillMaxWidth(), onClick = onClick,
+            onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); menu = true },
         ) {
-            Tile(balanceTone(b), letter = initial(pl.person.name))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(pl.person.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(listOfNotNull(state, last).joinToString(" · "), color = c.muted, fontSize = 13.sp)
+            Row(
+                Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Tile(balanceTone(b), letter = initial(pl.person.name))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(pl.person.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(listOfNotNull(state, last).joinToString(" · "), color = c.muted, fontSize = 13.sp)
+                }
+                Text(taka(abs(b)), color = balanceColor(b), fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
-            Text(taka(abs(b)), color = balanceColor(b), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text("Open") }, onClick = { menu = false; onClick() })
+            DropdownMenuItem(text = { Text("Delete", color = c.negative) }, onClick = { menu = false; onDelete() })
         }
     }
 }
 
-/** One Person's khata: Balance, history, Statement, rename and merge. */
+/** One Person's khata: Balance, history, Statement, rename, merge and delete. */
 @Composable
 fun PersonScreen(
     pl: PersonLedger,
@@ -153,6 +201,7 @@ fun PersonScreen(
     onShare: (lines: List<LedgerLine>) -> Unit,
     onRename: (String) -> Unit,
     onMerge: (intoId: Long) -> Unit,
+    onDelete: () -> Unit,
     onBack: () -> Unit,
 ) {
     val c = Saypurse.colors
@@ -163,6 +212,7 @@ fun PersonScreen(
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var merging by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
     val shown = if (full) ledger.lines else ledger.sinceSettled()
 
     SaypurseScreen {
@@ -174,6 +224,7 @@ fun PersonScreen(
                     if (others.isNotEmpty()) {
                         DropdownMenuItem(text = { Text("Merge into…") }, onClick = { menu = false; merging = true })
                     }
+                    DropdownMenuItem(text = { Text("Delete", color = c.negative) }, onClick = { menu = false; deleting = true })
                 }
             }
         })
@@ -215,7 +266,7 @@ fun PersonScreen(
             }
             item {
                 Text(
-                    "+ adds to what $name owes you, − reduces it.",
+                    "+ means you will get more from $name, − means less.",
                     color = c.muted, fontSize = 12.sp, lineHeight = 18.sp,
                 )
             }
@@ -242,6 +293,9 @@ fun PersonScreen(
             },
             dismissButton = { TextButton(onClick = { renaming = false }) { Text("Cancel", color = c.muted) } },
         )
+    }
+    if (deleting) {
+        DeletePersonDialog(pl, onConfirm = { deleting = false; onDelete() }, onDismiss = { deleting = false })
     }
     if (merging) {
         AlertDialog(

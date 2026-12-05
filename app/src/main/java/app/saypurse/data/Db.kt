@@ -232,6 +232,22 @@ interface SaypurseDao {
 
     @Query("SELECT COUNT(*) FROM entries WHERE personId = :personId") suspend fun entryCountOf(personId: Long): Int
     @Query("DELETE FROM aliases WHERE personId = :personId") suspend fun deleteAliasesOf(personId: Long)
+    @Query("DELETE FROM entries WHERE personId = :personId") suspend fun deleteEntriesOf(personId: Long)
+
+    /** Every Person Transaction with its Person's name, newest first, so Corrections can reach older ones too. */
+    @Query(
+        "SELECT e.*, p.name AS personName FROM entries e JOIN people p ON p.id = e.personId " +
+            "WHERE e.kind = 'person' ORDER BY e.createdAt DESC, e.id DESC",
+    )
+    suspend fun personEntriesNow(): List<EntryWithPerson>
+
+    /** A Person goes, with every Entry on their khata and every Alias. */
+    @Transaction
+    suspend fun removePerson(personId: Long) {
+        deleteEntriesOf(personId)
+        deleteAliasesOf(personId)
+        deletePerson(personId)
+    }
 
     /**
      * Takes back what closing a Trip added: its Entries, People who were only there because of it, and

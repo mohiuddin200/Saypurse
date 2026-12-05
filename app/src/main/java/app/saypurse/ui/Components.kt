@@ -7,6 +7,8 @@ import app.saypurse.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -111,17 +113,26 @@ fun SettingsButton(onClick: () -> Unit) {
 
 /** A raised card: surface fill, hairline border, 16dp corners. [highlight] draws an accent border instead. */
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 fun SaypurseCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     highlight: Boolean = false,
     color: Color = Saypurse.colors.surface,
     shape: RoundedCornerShape = RoundedCornerShape(16.dp),
+    onLongClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = Saypurse.colors
     val border = BorderStroke(if (highlight) 1.5.dp else 1.dp, if (highlight) c.accent.copy(alpha = 0.7f) else c.border)
-    if (onClick != null) {
+    if (onLongClick != null) {
+        Surface(
+            modifier = modifier.clip(shape).combinedClickable(onClick = { onClick?.invoke() }, onLongClick = onLongClick),
+            shape = shape, color = color, border = border, contentColor = c.text,
+        ) {
+            Column(content = content)
+        }
+    } else if (onClick != null) {
         Surface(onClick = onClick, modifier = modifier, shape = shape, color = color, border = border, contentColor = c.text) {
             Column(content = content)
         }

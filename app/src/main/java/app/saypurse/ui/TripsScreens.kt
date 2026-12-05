@@ -204,8 +204,8 @@ private fun TripCard(v: TripView, active: Boolean, onClick: () -> Unit) {
                 Text("  ·  ", color = c.muted, fontSize = 13.sp)
                 Text(
                     when {
-                        v.myNet > 0 -> "you get back $t".replace("+", "")
-                        v.myNet < 0 -> "you owe ${taka(-v.myNet)}"
+                        v.myNet > 0 -> "you will get $t".replace("+", "")
+                        v.myNet < 0 -> "you will give ${taka(-v.myNet)}"
                         else -> "you're even"
                     },
                     color = if (v.myNet == 0L) c.muted else col, fontSize = 13.sp,
@@ -276,7 +276,7 @@ fun TripScreen(
                         Figure("Your share", taka(v.myShare), c.text)
                         val (t, col) = netText(v.myNet)
                         Figure(
-                            when { v.myNet > 0 -> "You get back"; v.myNet < 0 -> "You owe"; else -> "You're even" },
+                            when { v.myNet > 0 -> "You will get"; v.myNet < 0 -> "You will give"; else -> "You're even" },
                             if (v.myNet == 0L) "৳0" else t.removePrefix("+").removePrefix("−"), col,
                         )
                     }
@@ -373,7 +373,7 @@ fun TripScreen(
                     if (mine.isNotEmpty()) {
                         Text("These go on People, so you can settle them like any khata:")
                         mine.forEach { tr ->
-                            Text(if (tr.to == ME) "• ${tr.from} owes you ${taka(tr.amount)}" else "• You owe ${tr.to} ${taka(tr.amount)}")
+                            Text(if (tr.to == ME) "• You will get ${taka(tr.amount)} from ${tr.from}" else "• You will give ${taka(tr.amount)} to ${tr.to}")
                         }
                     }
                     Text("You can reopen it later; that takes these back out.", color = c.muted, fontSize = 13.sp)

@@ -111,7 +111,13 @@ object Statement {
             }
         }
         c.drawRoundRect(box, 36f, 36f, bg)
-        c.drawText(describeBalance(balance, person), PAD + 40, top + 70, label)
+        // Read by the Person too, so it names both sides instead of saying "you".
+        val who = when {
+            balance > 0 -> if (owner.isBlank()) "$person will give back" else "$person will give $owner"
+            balance < 0 -> if (owner.isBlank()) "To give back to $person" else "$owner will give $person"
+            else -> describeBalance(balance, person)
+        }
+        c.drawText(who, PAD + 40, top + 70, label)
         big.color = when {
             balance > 0 -> green
             balance < 0 -> red
@@ -148,7 +154,7 @@ object Statement {
         }
         c.drawLine(PAD, y, W - PAD, y, sep)
 
-        val foot = "+ adds to what $person owes · − reduces it"
+        val foot = "+ means $person will give more · − means less"
         c.drawText(foot, PAD, y + 56, small)
         val mark = "Kept with Saypurse"
         c.drawText(mark, W - PAD - small.measureText(mark), y + 100, small)

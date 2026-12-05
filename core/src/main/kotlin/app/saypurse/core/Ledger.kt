@@ -61,8 +61,8 @@ data class Ledger(
 
 /** Plain-words reading of a Balance, from the Owner's side. */
 fun describeBalance(balance: Long, person: String): String = when {
-    balance > 0 -> "$person owes you"
-    balance < 0 -> "You owe $person"
+    balance > 0 -> "You will get from $person"
+    balance < 0 -> "You will give to $person"
     else -> "All settled with $person"
 }
 

@@ -143,7 +143,9 @@ private fun withoutStrayTrip(content: String): String = runCatching {
 fun parseReply(content: String, ctx: AgentContext): AgentReply {
     val parsed = runCatching { json.decodeFromString(AgentReply.serializer(), withoutStrayTrip(content)) }
         .getOrElse { return AgentReply(ReplyType.REPLY, "Sorry, I didn't get that. Could you say it again?") }
-    val reply = resolveNames(parsed, ctx)
+    // The model sometimes fills "changes" but labels the reply "reply"; the changes are what it meant.
+    val typed = if (parsed.type == ReplyType.REPLY && parsed.changes.isNotEmpty()) parsed.copy(type = ReplyType.CORRECTION) else parsed
+    val reply = resolveNames(typed, ctx)
     return when (reply.type) {
         ReplyType.ACTION -> {
             val a = reply.action
@@ -285,7 +287,7 @@ fun fixQuery(q: Query?, ctx: AgentContext): Query? {
 }
 
 private fun savedList(ctx: AgentContext): String =
-    ctx.savedEntries.take(40).joinToString("\n") { (id, e) ->
+    ctx.savedEntries.take(160).joinToString("\n") { (id, e) ->
         val what = when (e.kind) {
             Kind.PERSON -> "person ${e.direction?.name?.lowercase()} ${e.person}"
             else -> "${e.kind.name.lowercase()} ${e.label}"
@@ -395,6 +397,11 @@ Today is $weekday, ${ctx.today}. Timezone Asia/Dhaka.
     "changes": [{"id": <id from Recently saved Entries>, "after": <the whole corrected Entry> or null to delete}].
     "the last one"/"last entry"/শেষেরটা = the newest saved Entry (first in the list). Only use ids from the list.
     If you can't tell which saved Entry they mean, reply type "follow_up" asking which one.
+    "Rafi's 500 was actually 600", "the money I gave Tanvir was 300 not 200" are corrections of that Person's Entry:
+    keep its kind "person", person and direction, change only what the Owner fixed.
+    Nothing changes until the Owner taps Save on the correction card, so "message" asks, it never claims
+    it's done ("Change Rafi's 500 to 600?", not "Changed it"). Only type "correction" can change or delete a saved
+    Entry: NEVER say in a "reply" or "follow_up" that you changed, updated, fixed or deleted something.
     (Fixes to the open Draft are rule 12, not corrections.)
     Never refuse or question a new Entry because a similar one is already saved: the Owner may pay or be paid
     the same amount twice. Recently saved Entries are only for Corrections.
@@ -420,6 +427,7 @@ Today is $weekday, ${ctx.today}. Timezone Asia/Dhaka.
     - Never turn Trip shares into "person" entries: the app settles Trips itself.
 17. "message": one short friendly line in the Owner's language (Bangla script if they spoke Bangla,
     English if they spoke English) summarising what you understood or asking your question.
+    Never write "owe", "owes" or "owed" in English: say "you will get 500 from Rafi" or "you will give 500 to Rafi".
 
 ## Recent Conversation
 $turns

@@ -326,10 +326,24 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
             recentTurns = recent.filter { it.text.isNotBlank() && it.state !in setOf("review", "discarded") }
                 .takeLast(10).map { Turn(it.fromOwner, it.text) },
             openDraft = open?.draftJson?.let { draftJson.decodeFromString(draftSerializer, it) },
-            savedEntries = dao.recentEntries(40).map { it.toSaved() },
+            savedEntries = savedForCorrections(),
             trips = openTrips.map { TripInfo(it.name, membersOf(it).filter { m -> m != ME }) },
             activeTrip = openTrips.firstOrNull { it.id == activeTripId.value }?.name,
         )
+    }
+
+    /**
+     * The 40 newest Entries, then each Person's own newest ones that aren't among them, so "change Rafi's 500
+     * to 600" still finds Rafi's Entry when it's older than the last 40 things said.
+     */
+    private suspend fun savedForCorrections(): List<SavedEntry> {
+        val recent = dao.recentEntries(40)
+        val seen = recent.map { it.entry.id }.toSet()
+        val older = dao.personEntriesNow().filter { it.entry.id !in seen }
+            .groupBy { it.entry.personId }.values.flatMap { it.take(PER_PERSON) }
+            .sortedWith(compareByDescending<EntryWithPerson> { it.entry.createdAt }.thenByDescending { it.entry.id })
+            .take(MAX_OLDER_PERSON)
+        return (recent + older).map { it.toSaved() }
     }
 
     fun tripItemsOf(m: MessageRow): List<TripItem> =
@@ -414,6 +428,9 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
         if (problem != null) dao.insert(MessageRow(fromOwner = false, text = problem, type = "error"))
         return problem
     }
+
+    /** Deletes a Person, their whole khata and their Aliases. Can't be undone. */
+    suspend fun deletePerson(id: Long) = dao.removePerson(id)
 
     suspend fun mergePeople(fromId: Long, intoId: Long) {
         val from = dao.person(fromId) ?: return
@@ -705,6 +722,9 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
         else -> "The AI service said: ${e.message}"
     }
 }
+
+private const val PER_PERSON = 8
+private const val MAX_OLDER_PERSON = 120
 
 val Kind.dbName: String
     get() = when (this) {
