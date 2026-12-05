@@ -35,7 +35,6 @@ import app.saypurse.core.TripItem
 import app.saypurse.core.TripStart
 import app.saypurse.core.settleUp
 import app.saypurse.core.shareOf
-import app.saypurse.core.shares
 import app.saypurse.core.tripBalances
 import app.saypurse.core.tripTotal
 import java.time.YearMonth
@@ -612,7 +611,7 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
         val note = "${t.name} trip"
         val mine = view.expenses.filter { !it.payment }.groupBy { YearMonth.from(LocalDate.parse(it.date)) }
             .mapNotNull { (_, xs) ->
-                val share = xs.sumOf { it.shares()[ME] ?: 0 }
+                val share = shareOf(ME, xs, view.members)
                 if (share == 0L) null
                 else EntryRow(kind = "expense", amount = share, date = xs.maxOf { it.date }, label = "Trips", note = "$note, your share") to null
             }
@@ -738,7 +737,7 @@ data class TripView(val row: TripRow, val members: List<String>, val expenses: L
     val balances: List<MemberBalance> by lazy { tripBalances(members, expenses) }
     val settle: List<Transfer> by lazy { settleUp(balances) }
     val total: Long get() = tripTotal(expenses)
-    val myShare: Long get() = shareOf(ME, expenses)
+    val myShare: Long get() = shareOf(ME, expenses, members)
     val myNet: Long get() = balances.firstOrNull { it.name == ME }?.net ?: 0
     /** First to last day with spending (or the start day). */
     val days: Pair<String, String> get() {
