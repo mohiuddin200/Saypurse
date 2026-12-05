@@ -234,6 +234,13 @@ class MainActivity : FragmentActivity() {
                     },
                     onBackupNow = { backupNow() },
                     onRestore = { pickBackup.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
+                    onClearConversation = {
+                        lifecycleScope.launch {
+                            repo.clearConversation()
+                            Toast.makeText(this@MainActivity, "Conversation cleared", Toast.LENGTH_SHORT).show()
+                            screen = Screen.CONVERSATION
+                        }
+                    },
                     onDeleteAll = {
                         lifecycleScope.launch {
                             repo.deleteAll()
