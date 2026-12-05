@@ -42,7 +42,7 @@ It was built for everyday life in Bangladesh: rickshaw fares, bazar, tuition mon
 ## Features
 
 ### 🎙️ Talk, check, tap ✓
-The home screen is a single **Conversation**. Hold the mic, say what happened, and Saypurse shows a **Draft** card with what it understood. Approve it, fix a field, or just say the fix out loud (*"no, it was 60"*). One sentence can hold several entries, and dates like *"yesterday"* or *"last Friday"* just work.
+The home screen is a single **Conversation**. Hold the mic, say what happened, and Saypurse shows a **Draft** card with what it understood. Approve it, fix a field, or just say the fix out loud (*"no, it was 60"*). One sentence can hold several entries, and dates like *"yesterday"* or *"last Friday"* just work. Someone talking to you mid-recording? Tap **Mute**; the timer pauses and nothing is heard until you unmute.
 
 ### ❓ Ask questions about your money
 *"What did I spend this week?"*, *"How much does Rafi owe me?"*, *"কত টাকা খরচ হলো এই মাসে?"* You get one clear sentence, a category breakdown, and the list of entries behind it. The numbers are added up by the app from your database, not guessed by the AI.
@@ -51,7 +51,7 @@ The home screen is a single **Conversation**. Hold the mic, say what happened, a
 *"That rickshaw was 60, not 40"* or *"delete the last one"* creates a Correction card. You see exactly what changes before anything is touched.
 
 ### 👥 People and running balances (khata)
-Lend and borrow with friends and family. Saypurse keeps a running **Balance** per person, learns nicknames (*"Rafi bhai"*, *"রাফি"*), and can forgive a debt as a **Write-off**. Share a clean **Statement** image of everything since you were last settled, straight to WhatsApp or Messenger.
+Lend and borrow with friends and family. Saypurse keeps a running **Balance** per person, learns nicknames (*"Rafi bhai"*, *"রাফি"*), and can forgive a debt as a **Write-off**. Every Balance reads plainly as *"You will get"* or *"You will give"*. Long-press a person to delete them along with their khata. Share a clean **Statement** image of everything since you were last settled, straight to WhatsApp or Messenger.
 
 ### 🏖️ Trips with friends
 Going somewhere as a group? Start a **Trip**, then just say who paid for what. Saypurse splits every expense equally (*"everyone except Tania"* works too), works out the **fewest payments to settle up**, and makes a **Trip Image** to share with the group. Your friends don't need the app. When you close the Trip, your share becomes an expense and anything still owed moves to your People.
@@ -70,7 +70,7 @@ Forget to note things? Turn on the **Gentle reminder** in Settings and pick a ti
 - 🔑 API keys are **encrypted with the Android Keystore**.
 - 💾 **Automatic weekly backup** to `Downloads/Saypurse`, plus *Back up now*, which you can share to Google Drive. Restore everything on a new phone in one tap.
 - 📴 **Works offline.** No internet? Your words are kept as *Pending* and handled when you're back online.
-- 🧹 **Delete all data** whenever you want to start over.
+- 🧹 **Clear conversation** to tidy up the chat while keeping every Entry, Person and Trip, or **Delete all data** to start over completely.
 
 ## Screenshots
 
