@@ -18,6 +18,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import app.saypurse.core.Kind
 import app.saypurse.data.WavRecorder
+import app.saypurse.data.DriveBackup
+import androidx.activity.result.IntentSenderRequest
+import com.google.android.gms.auth.api.identity.Identity
 import app.saypurse.ui.ConversationActions
 import app.saypurse.ui.ConversationScreen
 import app.saypurse.ui.ConversationState
@@ -91,6 +94,77 @@ class MainActivity : FragmentActivity() {
         )
     }
 
+    /** Whether Drive is connected, as Settings shows it. Set in onCreate and refreshed on resume. */
+    private var driveStatus by mutableStateOf(DriveBackup.Status(null, 0, false))
+    /** Connecting to Drive or reading the Backup there; the button waits. */
+    private var driveBusy by mutableStateOf(false)
+    /** A Backup found on Drive, and whether this phone has data that restoring it would replace. */
+    private var driveFound by mutableStateOf<Pair<DriveBackup.Found, Boolean>?>(null)
+
+    private val driveConsent = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        val token = if (r.resultCode == RESULT_OK) {
+            runCatching { Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(r.data).accessToken }.getOrNull()
+        } else null
+        if (token != null) {
+            finishDrive(token)
+        } else {
+            driveBusy = false
+            if (r.resultCode == RESULT_OK) Toast.makeText(this, "Couldn't connect Google Drive.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Signs in to Google Drive (asking only the first time), then backs up or offers the Backup found there. */
+    private fun connectDrive() {
+        if (driveBusy) return
+        driveBusy = true
+        lifecycleScope.launch {
+            val result = runCatching { app.drive.authorize() }.getOrElse {
+                driveBusy = false
+                Toast.makeText(this@MainActivity, "Couldn't reach Google: ${it.message}", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val consent = result.pendingIntent
+            val token = result.accessToken
+            when {
+                result.hasResolution() && consent != null ->
+                    driveConsent.launch(IntentSenderRequest.Builder(consent.intentSender).build())
+                token != null -> finishDrive(token)
+                else -> {
+                    driveBusy = false
+                    Toast.makeText(this@MainActivity, "Couldn't connect Google Drive.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun finishDrive(token: String) {
+        lifecycleScope.launch {
+            try {
+                val found = app.drive.connect(token)
+                val message = when {
+                    found != null -> { driveFound = found to app.drive.hasLocalData(); null }
+                    app.drive.upload(token) -> "Backed up to Google Drive"
+                    else -> "Google Drive connected. There's no backup there yet; Saypurse will back up every day."
+                }
+                message?.let { Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show() }
+            } catch (e: Exception) {
+                Toast.makeText(this@MainActivity, "Google Drive: ${e.message}", Toast.LENGTH_LONG).show()
+            } finally {
+                driveBusy = false
+                driveStatus = app.drive.status
+            }
+        }
+    }
+
+    private fun restore(b: BackupFile) {
+        lifecycleScope.launch {
+            app.backups.restore(b)
+            repo.setActiveTrip(null)
+            Toast.makeText(this@MainActivity, "Restored ${b.summary()}", Toast.LENGTH_LONG).show()
+            if (repo.settings.isSetUp) screen = Screen.CONVERSATION
+        }
+    }
+
     private fun backupNow() {
         lifecycleScope.launch {
             val file = runCatching { app.backups.write(auto = false) }.getOrElse {
@@ -98,6 +172,7 @@ class MainActivity : FragmentActivity() {
                 return@launch
             }
             Toast.makeText(this@MainActivity, "Saved to Downloads/Saypurse", Toast.LENGTH_SHORT).show()
+            DriveBackup.uploadSoon(this@MainActivity)
             val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file)
             startActivity(
                 Intent.createChooser(
@@ -117,6 +192,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (!repo.settings.isSetUp) screen = Screen.SETUP
+        driveStatus = app.drive.status
         setContent { SaypurseTheme { Root() } }
     }
 
@@ -134,6 +210,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        driveStatus = app.drive.status
         if (repo.settings.isSetUp) app.scope.launch { repo.processPending() }
     }
 
@@ -205,23 +282,37 @@ class MainActivity : FragmentActivity() {
                     )
                 },
                 confirmButton = {
-                    TextButton(onClick = {
-                        restoreCandidate = null
-                        lifecycleScope.launch {
-                            app.backups.restore(b)
-                            repo.setActiveTrip(null)
-                            Toast.makeText(this@MainActivity, "Restored ${b.summary()}", Toast.LENGTH_LONG).show()
-                            if (repo.settings.isSetUp) screen = Screen.CONVERSATION
-                        }
-                    }) { Text("Replace") }
+                    TextButton(onClick = { restoreCandidate = null; restore(b) }) { Text("Replace") }
                 },
                 dismissButton = { TextButton(onClick = { restoreCandidate = null }) { Text("Cancel") } },
+            )
+        }
+        driveFound?.let { (found, replacesLocal) ->
+            val b = found.backup
+            AlertDialog(
+                onDismissRequest = { driveFound = null },
+                title = { Text("Backup found on Google Drive") },
+                text = {
+                    Text(
+                        if (replacesLocal) "Your Google Drive has a backup with ${b.summary()}. Restoring replaces ALL entries, " +
+                            "people and lists on this phone and clears the conversation. If you keep this phone's data " +
+                            "instead, the next backup replaces the one on Drive."
+                        else "Your Google Drive has a backup with ${b.summary()}. Restore it to this phone?",
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { driveFound = null; restore(b) }) { Text(if (replacesLocal) "Replace" else "Restore") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { driveFound = null }) { Text(if (replacesLocal) "Keep this phone's" else "Not now") }
+                },
             )
         }
         when (screen) {
             Screen.SETUP -> OnboardingScreen(
                 repo.settings,
                 onRestore = { pickBackup.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
+                onRestoreDrive = { connectDrive() },
             ) { screen = Screen.CONVERSATION }
             Screen.SETTINGS -> {
                 BackHandler { screen = settingsFrom }
@@ -234,6 +325,10 @@ class MainActivity : FragmentActivity() {
                     },
                     onBackupNow = { backupNow() },
                     onRestore = { pickBackup.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
+                    drive = driveStatus,
+                    driveBusy = driveBusy,
+                    onDriveConnect = { connectDrive() },
+                    onDriveOff = { app.drive.disconnect(); driveStatus = app.drive.status },
                     onClearConversation = {
                         lifecycleScope.launch {
                             repo.clearConversation()

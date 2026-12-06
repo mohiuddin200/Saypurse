@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android Auto Backup, Android 8 to 11. Only the database and the main settings go to the Owner's
+  Google backup, and only when it is end-to-end encrypted (a screen lock is set).
+  API keys in kori.xml are encrypted with a phone-bound Keystore key, so on a new phone they read as
+  empty and setup asks for them again. Google Drive sign-in (drive.xml) is not carried over.
+-->
+<full-backup-content>
+    <include domain="database" path="kori.db" requireFlags="clientSideEncryption" />
+    <include domain="database" path="kori.db-wal" requireFlags="clientSideEncryption" />
+    <include domain="sharedpref" path="kori.xml" requireFlags="clientSideEncryption" />
+</full-backup-content>

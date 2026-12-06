@@ -15,8 +15,8 @@ android {
         applicationId = "app.saypurse" // Store ID, permanent once on Play.
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.5.0"
+        versionCode = 9
+        versionName = "1.6.0"
     }
 
     // The release key lives outside the repo (see scripts/env.sh). Without it, release builds stay unsigned.
@@ -72,6 +72,9 @@ dependencies {
     implementation("androidx.fragment:fragment-ktx:1.8.6")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("androidx.glance:glance-appwidget:1.1.1")
+    // Google sign-in for Drive backups (drive.appdata scope only); Drive itself is called over HTTP in :core.
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
 
     val room = "2.7.1"
     implementation("androidx.room:room-runtime:$room")

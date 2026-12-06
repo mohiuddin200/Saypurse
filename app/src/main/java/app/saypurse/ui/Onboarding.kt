@@ -115,7 +115,7 @@ private sealed interface KeyState {
 private val GEMINI_KEY = Regex("^(AIza[0-9A-Za-z_-]{30,}|AQ\\.[0-9A-Za-z_.-]{20,})$")
 
 @Composable
-fun OnboardingScreen(settings: Settings, onRestore: () -> Unit, onDone: () -> Unit) {
+fun OnboardingScreen(settings: Settings, onRestore: () -> Unit, onRestoreDrive: () -> Unit, onDone: () -> Unit) {
     var step by rememberSaveable { mutableStateOf(Step.WELCOME) }
     var name by rememberSaveable { mutableStateOf(settings.ownerName) }
     var key by rememberSaveable { mutableStateOf(settings.geminiKey) }
@@ -178,7 +178,7 @@ fun OnboardingScreen(settings: Settings, onRestore: () -> Unit, onDone: () -> Un
                 label = "onboarding",
             ) { s ->
                 when (s) {
-                    Step.WELCOME -> Welcome(onNext = { step = Step.NAME }, onRestore = onRestore)
+                    Step.WELCOME -> Welcome(onNext = { step = Step.NAME }, onRestore = onRestore, onRestoreDrive = onRestoreDrive)
                     Step.NAME -> NameStep(name, { name = it }, onNext = { step = Step.WHY_KEY })
                     Step.WHY_KEY -> WhyKey(onOpenGoogle = ::openGoogle, onHaveKey = { step = Step.PASTE })
                     Step.PASTE -> PasteKey(
@@ -263,10 +263,11 @@ private fun LinkButton(text: String, onClick: () -> Unit) {
 // ---------- 1. Welcome ----------
 
 @Composable
-private fun Welcome(onNext: () -> Unit, onRestore: () -> Unit) {
+private fun Welcome(onNext: () -> Unit, onRestore: () -> Unit, onRestoreDrive: () -> Unit) {
     StepColumn(actions = {
         NextButton("Get started", onClick = onNext)
-        LinkButton("Moving from another phone? Restore a backup", onRestore)
+        LinkButton("Moving from another phone? Restore from Google Drive", onRestoreDrive)
+        LinkButton("Restore a backup file", onRestore)
     }) {
         BrandMark(tile = 44.dp, nameSize = 26)
         Spacer(Modifier.height(48.dp))

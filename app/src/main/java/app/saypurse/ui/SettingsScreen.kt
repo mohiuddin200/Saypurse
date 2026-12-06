@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.saypurse.data.DriveBackup
 import app.saypurse.data.Settings
 import kotlinx.coroutines.launch
 
@@ -48,6 +49,10 @@ fun SettingsScreen(
     lastBackup: String,
     onBackupNow: () -> Unit,
     onRestore: () -> Unit,
+    drive: DriveBackup.Status,
+    driveBusy: Boolean,
+    onDriveConnect: () -> Unit,
+    onDriveOff: () -> Unit,
     onClearConversation: () -> Unit,
     onDeleteAll: () -> Unit,
     onBack: () -> Unit,
@@ -62,6 +67,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     var confirmDeleteAll by remember { mutableStateOf(false) }
     var confirmClearChat by remember { mutableStateOf(false) }
+    var confirmDriveOff by remember { mutableStateOf(false) }
     var reminderOn by remember { mutableStateOf(settings.reminderOn) }
     var reminderMinute by remember { mutableStateOf(settings.reminderMinute) }
     var notifyBlocked by remember { mutableStateOf(false) }
@@ -181,9 +187,9 @@ fun SettingsScreen(
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Last backup: $lastBackup", fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         Text(
-                            "Saypurse saves a backup to Downloads/Saypurse every week. Keep a copy somewhere else too, " +
-                                "like Google Drive: if the phone is lost, that copy is all there is. Backups hold your entries, " +
-                                "people and lists, not your API keys.",
+                            "Saypurse saves a backup to Downloads/Saypurse every week. If the phone is lost, so is that " +
+                                "file, so turn on Google Drive below too. Backups hold your entries, people and lists, " +
+                                "not your API keys.",
                             color = c.muted, fontSize = 13.sp, lineHeight = 18.sp,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -195,6 +201,7 @@ fun SettingsScreen(
                         }
                     }
                 }
+                DriveCard(drive, driveBusy, onDriveConnect, onOff = { confirmDriveOff = true })
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -228,6 +235,20 @@ fun SettingsScreen(
         }
     }
 
+    if (confirmDriveOff) {
+        AlertDialog(
+            onDismissRequest = { confirmDriveOff = false },
+            title = { Text("Stop backing up to Google Drive?") },
+            text = {
+                Text(
+                    "Saypurse stops backing up to ${drive.email}. The last backup stays in your Drive, so you can still " +
+                        "restore it. To delete it, remove Saypurse under Manage apps in Google Drive settings.",
+                )
+            },
+            confirmButton = { TextButton(onClick = { confirmDriveOff = false; onDriveOff() }) { Text("Turn off") } },
+            dismissButton = { TextButton(onClick = { confirmDriveOff = false }) { Text("Cancel") } },
+        )
+    }
     if (confirmClearChat) {
         AlertDialog(
             onDismissRequest = { confirmClearChat = false },
@@ -298,6 +319,47 @@ private fun ToggleCard(
                     uncheckedTrackColor = c.surfaceHigh, uncheckedBorderColor = c.border, uncheckedThumbColor = c.muted,
                 ),
             )
+        }
+    }
+}
+
+/** Google Drive backups: off and offering to connect, or on and showing where and when. */
+@Composable
+private fun DriveCard(drive: DriveBackup.Status, busy: Boolean, onConnect: () -> Unit, onOff: () -> Unit) {
+    val c = Saypurse.colors
+    SaypurseCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Google Drive", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(
+                when {
+                    !drive.connected -> "Back up to your own Google Drive every day, and restore on a new phone in one tap. " +
+                        "Saypurse can only see its own hidden backup file, nothing else in your Drive."
+                    drive.needsSignIn -> "Backups to ${drive.email} stopped: Google wants you to sign in again."
+                    drive.lastUploadAt == 0L -> "Backing up to ${drive.email} every day. Nothing to back up yet."
+                    else -> "Backing up to ${drive.email} every day. Last backup: " +
+                        java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                            .format(java.util.Date(drive.lastUploadAt)) + "."
+                },
+                color = if (drive.needsSignIn) c.negative else c.muted, fontSize = 13.sp, lineHeight = 18.sp,
+            )
+            when {
+                !drive.connected -> SecondaryButton(
+                    if (busy) "Connecting…" else "Connect Google Drive", { if (!busy) onConnect() },
+                    Modifier.fillMaxWidth(), height = 46.dp,
+                    color = c.accentText, container = c.accentSoft, borderColor = c.accentSoft,
+                )
+                else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SecondaryButton(
+                        when {
+                            busy -> "Checking…"
+                            drive.needsSignIn -> "Sign in again"
+                            else -> "Restore from Drive"
+                        },
+                        { if (!busy) onConnect() }, Modifier.weight(1f), height = 46.dp,
+                    )
+                    SecondaryButton("Turn off", onOff, Modifier.weight(1f), height = 46.dp)
+                }
+            }
         }
     }
 }

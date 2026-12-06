@@ -31,7 +31,7 @@
 <main class="doc">
   <article class="narrow">
     <h1>Privacy Policy</h1>
-    <p class="meta">Effective 1 December 2026 · Saypurse for Android (<code>app.saypurse</code>)</p>
+    <p class="meta">Effective 6 December 2026 · Saypurse for Android (<code>app.saypurse</code>)</p>
     <p class="summary">Saypurse has no server and no accounts. What you save lives on your phone. To understand what you say, the app sends your words to an AI service you choose, using your own API key. This page explains exactly what leaves the phone, where it goes, and what stays.</p>
 
     <h2>What stays on your phone</h2>
@@ -39,7 +39,7 @@
       <li>Your Entries (expenses, income, money given and received), People, Trips, categories and settings are stored only in the app's private storage on your device.</li>
       <li>Your API keys are stored in the app's private storage and are only ever sent to the service they belong to.</li>
       <li>Voice recordings are kept only until they are turned into text, then deleted.</li>
-      <li>Backups are files written to your phone (the Downloads folder, or the app's own folder on Android 8 and 9). They go elsewhere only if you choose to share them.</li>
+      <li>Backups are files written to your phone (the Downloads folder, or the app's own folder on Android 8 and 9). They go elsewhere only if you choose to share them, or if you turn on Google Drive backup (below).</li>
     </ul>
 
     <h2>What is sent, and to whom</h2>
@@ -51,6 +51,7 @@
           <tr><td>Google Gemini<small>generativelanguage.googleapis.com</small></td><td>When you speak, and (without a DeepSeek key) when you type or speak a message</td><td>The voice recording, to turn it into text. Your message text with the context listed below.</td></tr>
           <tr><td>DeepSeek<small>api.deepseek.com, or an address you set</small></td><td>When you add a DeepSeek key</td><td>Your message text with the context listed below.</td></tr>
           <tr><td>Groq<small>api.groq.com</small></td><td>Only if you add a Groq key, when Gemini is busy</td><td>The voice recording, to turn it into text.</td></tr>
+          <tr><td>Your Google Drive<small>www.googleapis.com</small></td><td>Only if you connect Google Drive in Settings: once a day, and when you tap <em>Back up now</em></td><td>A backup of your entries, People, Trips and lists (never your API keys), saved in your own Drive's hidden app folder. Saypurse can only see that folder, nothing else in your Drive.</td></tr>
         </tbody>
       </table>
     </div>
@@ -63,15 +64,18 @@
       <li><strong>Internet</strong>: to reach the AI services above.</li>
     </ul>
 
+    <h2>Android backup</h2>
+    <p>If Google backup is on for your phone and a screen lock is set, Android saves Saypurse's data to your Google account, end-to-end encrypted, so it comes back when you set up a new phone. Your API keys are encrypted with a key that never leaves the phone, so they don't come back and you enter them again. Turn this off in Android Settings → Google → Backup.</p>
+
     <h2>What Saypurse does not do</h2>
     <ul>
       <li>No analytics, crash reporting, advertising or tracking SDKs.</li>
-      <li>No account, sign-in or cloud sync.</li>
+      <li>No Saypurse account and no Saypurse server. Google sign-in is used only if you turn on Google Drive backup, and only to reach your own Drive.</li>
       <li>No selling or sharing of your data with anyone.</li>
     </ul>
 
     <h2>Deleting your data</h2>
-    <p>Settings → <em>Delete all data</em> erases everything on the phone. Uninstalling the app does the same. Backup files you saved to Downloads stay until you delete them. For data already sent to an AI service, see that service's policy.</p>
+    <p>Settings → <em>Delete all data</em> erases everything on the phone. Uninstalling the app does the same. Backup files you saved to Downloads stay until you delete them. To delete the Google Drive backup, open Google Drive → Settings → Manage apps → Saypurse → Delete hidden app data. For data already sent to an AI service, see that service's policy.</p>
 
     <h2>Children</h2>
     <p>Saypurse is not directed at children under 13.</p>

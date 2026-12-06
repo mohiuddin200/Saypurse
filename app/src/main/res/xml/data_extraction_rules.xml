@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android Auto Backup and phone-to-phone transfer, Android 12 and newer. Same files as
+  backup_rules.xml. Cloud backup only happens when it is end-to-end encrypted.
+-->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="database" path="kori.db" />
+        <include domain="database" path="kori.db-wal" />
+        <include domain="sharedpref" path="kori.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="kori.db" />
+        <include domain="database" path="kori.db-wal" />
+        <include domain="sharedpref" path="kori.xml" />
+    </device-transfer>
+</data-extraction-rules>
