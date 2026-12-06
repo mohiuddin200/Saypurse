@@ -44,7 +44,7 @@ Captured in the moment: a rickshaw ride, a tea stall, splitting a bill. Entry po
 - Name: Saypurse. Tagline in README: "Talk to your money. In Bangla or English."
 - Icon: teal purse (#33D1B8) with dark wave bars (#062923) on near-black (#0B0C0E). Accent text teal #0B7F6F (light) / #33D1B8 (dark).
 - Domain language: Entry, People, Trips, Months, Owner, Draft.
-- Maker: Mohiuddin (mohiuddin.me, github.com/mohiuddin200). The site carries a short maker section for personal branding; the app stays the star.
+- Maker: Mohiuddin (mohiuddin.me, github.com/mohiuddin200). The site credits him in a one-line footer maker link (avatar + "Made by Mohiuddin in Bangladesh"); the app stays the star.
 
 ## Evidence on Hand
 

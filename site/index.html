@@ -26,10 +26,11 @@
 </head>
 <body>
 <!--
-THESIS: A calm, Things-grade app page whose hero shows a spoken sentence turning into Entries; refuses the gradient-blob fintech hero.
+THESIS: A calm, Things-grade app page whose hero plays the 75-second film in a phone; refuses the gradient-blob fintech hero.
 OWN-WORLD: Cool off-white ground, ink type in Geist with Hind Siliguri for Bangla, one teal (#33D1B8 fill, #0B7F6F text), real screenshots in near-black phone bezels, hairline dividers, generous air.
 STORY: Visitor learns you can just say what you spent in Bangla or English, believes it from the live demo and real screens, trusts it from the plain privacy facts, downloads the APK.
-FIRST VIEWPORT: Centered "Talk to your money." at ~88px, one-line lede, Download APK + GitHub; below, three phones (Months, Talk, People) with the voice card typing a Bangla sentence into Entries.
+FIRST VIEWPORT: "Talk to your money." with one-line lede, Download + GitHub and four ticks; beside it (below on phones) the launch film in a phone bezel, muted, tap for sound.
+SHAPE (2026-12-06): hero film -> one phone with five feature tabs (the voice card lives on Talk) -> free & private band -> close. About 4-5 phone screens.
 FORM: Category standard (canon), chosen by the owner; seed 1d75d9e1.
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
 -->
@@ -48,6 +49,14 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
     <symbol id="i-bag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></symbol>
     <symbol id="i-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></symbol>
     <symbol id="i-tile" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><path d="M17 14v6M14 17h6"/></symbol>
+      <symbol id="i-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m22 9-6 6m0-6 6 6"/></symbol>
+    <symbol id="i-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 20a6.5 6.5 0 0 0-3-5.5"/></symbol>
+    <symbol id="i-suitcase" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="7" width="15" height="13" rx="2.5"/><path d="M9 7V4.5h6V7M9 11v5M15 11v5M7.5 20v1.5M16.5 20v1.5"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16v9.5H4zM3 7.5h18V11H3zM12 7.5v13"/><path d="M12 7.5C10.5 4 7 4 7 6s3 1.5 5 1.5ZM12 7.5C13.5 4 17 4 17 6s-3 1.5-5 1.5Z"/></symbol>
+    <symbol id="i-infinity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12c-2-2.7-3.6-4-5.5-4a4 4 0 0 0 0 8c1.9 0 3.5-1.3 5.5-4Zm0 0c2 2.7 3.6 4 5.5 4a4 4 0 0 0 0-8c-1.9 0-3.5 1.3-5.5 4Z"/></symbol>
   </defs>
 </svg>
 
@@ -55,9 +64,8 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
   <div class="wrap">
     <a class="brand" href="/" aria-label="Saypurse home"><img src="/assets/icon-512.png" alt="" width="30" height="30">Saypurse</a>
     <nav class="nav-links" aria-label="Sections">
-      <a href="#say">How it works</a>
       <a href="#features">Features</a>
-      <a href="#privacy">Privacy</a>
+      <a href="#free">Free &amp; private</a>
       <a href="https://github.com/mohiuddin200/Saypurse">GitHub</a>
     </nav>
     <a class="btn btn-primary btn-sm" href="https://github.com/mohiuddin200/Saypurse/releases/latest">Download</a>
@@ -66,120 +74,56 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 <main>
   <section class="hero" aria-labelledby="hero-title">
-    <div class="wrap">
-      <h1 id="hero-title">Talk to your money.</h1>
-      <p class="lede">Say what you spent, in <span class="bn">বাংলা</span> or English. Saypurse writes it down and adds it up.</p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/mohiuddin200/Saypurse/releases/latest"><svg aria-hidden="true"><use href="#i-download"/></svg>Download for Android</a>
-        <a class="btn btn-ghost" href="https://github.com/mohiuddin200/Saypurse"><svg aria-hidden="true"><use href="#i-github"/></svg>View on GitHub</a>
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <h1 id="hero-title">Talk to your money.</h1>
+        <p class="lede">Say what you spent, in <span class="bn">বাংলা</span> or English. Saypurse writes it down and adds it up.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/mohiuddin200/Saypurse/releases/latest"><svg aria-hidden="true"><use href="#i-download"/></svg>Download for Android</a>
+          <a class="btn btn-ghost" href="https://github.com/mohiuddin200/Saypurse"><svg aria-hidden="true"><use href="#i-github"/></svg>View on GitHub</a>
+        </div>
+        <ul class="ticks" aria-label="At a glance">
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>Free</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>No account</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>Stays on your phone</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>Open source</li>
+        </ul>
       </div>
-      <p class="fine">Free and open source · Android 8.0 and up · Coming soon to Google Play</p>
 
-      <div class="stage">
-        <div class="phone left" aria-hidden="true"><img src="/assets/months.webp" alt="" width="720" height="1600" loading="lazy"></div>
-        <div class="phone center"><img src="/assets/conversation.webp" alt="Saypurse's Talk screen: a Bangla sentence turned into two saved Entries, then a question answered" width="720" height="1600" fetchpriority="high"></div>
-        <div class="phone right" aria-hidden="true"><img src="/assets/people.webp" alt="" width="720" height="1600" loading="lazy"></div>
-
-        <figure class="voice" id="voice" aria-label="Example: a spoken sentence becomes Entries">
-          <div class="voice-said"><svg aria-hidden="true"><use href="#i-mic"/></svg><span class="voice-text bn" id="voice-text">রিকশা ভাড়া ৬০, চা ২০</span></div>
-          <ul class="voice-out" id="voice-out">
-            <li class="in"><span class="chip"><svg aria-hidden="true"><use href="#i-car"/></svg></span><span class="entry-what">Rickshaw<small>Transport · Today</small></span><span class="entry-amt">৳60</span></li>
-            <li class="in"><span class="chip"><svg aria-hidden="true"><use href="#i-cup"/></svg></span><span class="entry-what">Tea<small>Food · Today</small></span><span class="entry-amt">৳20</span></li>
-          </ul>
-          <div class="voice-save"><span><svg aria-hidden="true"><use href="#i-check"/></svg>Save</span></div>
-        </figure>
-      </div>
+      <figure class="hero-film" aria-label="Saypurse in 75 seconds">
+        <div class="phone film">
+          <video id="film" src="/assets/saypurse-video.mp4" poster="/assets/video-poster.webp" muted loop playsinline preload="metadata" width="720" height="1280"></video>
+          <button class="film-sound" id="film-sound" type="button" aria-pressed="false">
+            <svg aria-hidden="true"><use href="#i-sound-off"/></svg><span>Tap for sound</span>
+          </button>
+          <button class="film-play" id="film-play" type="button" aria-label="Play the video" hidden><svg aria-hidden="true"><use href="#i-play"/></svg></button>
+        </div>
+        <figcaption>The whole app in 75 seconds</figcaption>
+      </figure>
     </div>
   </section>
 
-  <section id="say" aria-labelledby="say-title">
-    <div class="wrap">
-      <div class="sec-head">
-        <h2 id="say-title">Say it the way you'd say it.</h2>
-        <p>Bangla, English, or both in one breath. Several things in one sentence become several Entries, filed under the right category or person.</p>
-      </div>
-      <div class="sayings">
-        <div class="saying">
-          <p class="saying-said bn"><span class="lang">Bangla</span>বাজারে ৪৫০ টাকা, ফোনে রিচার্জ ১০০</p>
-          <svg class="arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
-          <div class="saying-got">
-            <div class="got"><span><b>Bazar</b><small>Groceries</small></span><span class="entry-amt">৳450</span></div>
-            <div class="got"><span><b>Recharge</b><small>Mobile &amp; Internet</small></span><span class="entry-amt">৳100</span></div>
-          </div>
+  <section id="features" class="features" aria-labelledby="features-title">
+    <div class="wrap feat">
+      <div class="feat-copy">
+        <h2 id="features-title">One sentence does the work.</h2>
+        <div class="tabs" role="tablist" aria-label="Features">
+          <button role="tab" id="t-talk" aria-controls="p-talk" aria-selected="true" data-tab="0"><svg aria-hidden="true"><use href="#i-mic"/></svg><span><b>Talk</b><small>Bangla, English or both. Nothing is saved until you tap Save.</small></span><i></i></button>
+          <button role="tab" id="t-months" aria-controls="p-months" aria-selected="false" tabindex="-1" data-tab="1"><svg aria-hidden="true"><use href="#i-cal"/></svg><span><b>Months</b><small>Where the month went, by category. Ask about any month.</small></span><i></i></button>
+          <button role="tab" id="t-people" aria-controls="p-people" aria-selected="false" tabindex="-1" data-tab="2"><svg aria-hidden="true"><use href="#i-people"/></svg><span><b>People</b><small>Who owes whom, with a statement to share in one tap.</small></span><i></i></button>
+          <button role="tab" id="t-trips" aria-controls="p-trips" aria-selected="false" tabindex="-1" data-tab="3"><svg aria-hidden="true"><use href="#i-suitcase"/></svg><span><b>Trips</b><small>Say who paid. It splits it and finds the fewest payments.</small></span><i></i></button>
+          <button role="tab" id="t-widget" aria-controls="p-widget" aria-selected="false" tabindex="-1" data-tab="4"><svg aria-hidden="true"><use href="#i-tile"/></svg><span><b>Widget</b><small>Say it from your home screen, even when the phone is locked.</small></span><i></i></button>
         </div>
-        <div class="saying">
-          <p class="saying-said"><span class="lang">Banglish</span>Rafi ke 500 taka dilam</p>
-          <svg class="arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
-          <div class="saying-got">
-            <div class="got"><span><b>Gave Rafi</b><small>Rafi now owes you</small></span><span class="entry-amt">৳500</span></div>
-          </div>
-        </div>
-        <div class="saying">
-          <p class="saying-said"><span class="lang">English</span>How much did I spend on food this week?</p>
-          <svg class="arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
-          <div class="saying-got">
-            <div class="got"><span><b>An answer, not a chart</b><small>Totals worked out on your phone</small></span></div>
-          </div>
-        </div>
-      </div>
-      <p class="promise"><svg aria-hidden="true"><use href="#i-check"/></svg><span>Nothing is saved until you tap Save. Misheard a number? Just say “that was 400, not 350”.</span></p>
-    </div>
-  </section>
-
-  <section id="features" aria-label="Features" style="padding-top:0">
-    <div class="wrap">
-      <div class="feature">
-        <div class="feature-copy">
-          <h2>See where the month went.</h2>
-          <p>Every Entry lands in Months: what you spent, what came in, and the categories that ate it, without a single form.</p>
-          <ul>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Spending by category, month by month</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Ask about any month in plain words</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Your own categories, in your own words</li>
-          </ul>
-        </div>
-        <div class="feature-media"><div class="phone"><img src="/assets/months.webp" alt="Months screen: November total, a category bar, an open trip and recent Entries" width="720" height="1600" loading="lazy"></div></div>
       </div>
 
-      <div class="feature flip">
-        <div class="feature-copy">
-          <h2>Know who owes whom.</h2>
-          <p>Lend to a friend or borrow from your cousin, and People keeps the balance. When it's time to settle, share a clean statement instead of scrolling back through chats.</p>
-          <ul>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Running balance for every person</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg>History since you last settled</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg>One-tap statement to share</li>
-          </ul>
-        </div>
-        <div class="feature-media"><div class="duo"><div class="phone"><img src="/assets/people.webp" alt="People screen: who owes you and whom you owe" width="720" height="1600" loading="lazy"></div><div class="phone"><img src="/assets/person.webp" alt="One person's balance with a Share statement button" width="720" height="1600" loading="lazy"></div></div></div>
-      </div>
-
-      <div class="feature">
-        <div class="feature-copy">
-          <h2>Split a trip, skip the spreadsheet.</h2>
-          <p>Say “start a trip to Cox's Bazar with Rafi, Tania and Sabbir”. Everything you say after goes to the trip, and Saypurse works out who pays whom at the end.</p>
-          <ul>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Equal splits, or “everyone except Tania”</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg>The fewest payments to settle up</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg>A Trip Image for the group; friends don't need the app</li>
-          </ul>
-        </div>
-        <div class="feature-media"><div class="phone"><img src="/assets/trip.webp" alt="A trip to Cox's Bazar: total, your share, and who pays whom" width="720" height="1600" loading="lazy"></div></div>
-      </div>
-
-      <div class="feature flip">
-        <div class="feature-copy">
-          <h2>One tap from anywhere.</h2>
-          <p>The moment you pay is the moment to say it. Add Saypurse to your home screen at any size, or pull down Quick Settings, even from the lock screen.</p>
-          <ul>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg>A resizable widget: mic button, bar, or card with your latest Entries</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Quick Settings tile that opens straight into listening</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Numbers stay hidden on the widget while Saypurse is locked</li>
-          </ul>
-        </div>
-        <div class="feature-media">
-          <div>
-            <div class="homescreen" role="img" aria-label="Illustration of the Saypurse widgets on a home screen">
+      <div class="feat-stage talk">
+        <div class="phone feat-phone">
+          <div class="panel on" role="tabpanel" id="p-talk" aria-labelledby="t-talk"><img src="/assets/conversation.webp" alt="Talk screen: a sentence turned into saved Entries, then a question answered" width="720" height="1600" loading="lazy"></div>
+          <div class="panel" role="tabpanel" id="p-months" aria-labelledby="t-months" hidden><img src="/assets/months.webp" alt="Months screen: the month's total, a category bar and recent Entries" width="720" height="1600" loading="lazy"></div>
+          <div class="panel" role="tabpanel" id="p-people" aria-labelledby="t-people" hidden><img src="/assets/people.webp" alt="People screen: who owes you and whom you owe" width="720" height="1600" loading="lazy"></div>
+          <div class="panel" role="tabpanel" id="p-trips" aria-labelledby="t-trips" hidden><img src="/assets/trip.webp" alt="A trip to Cox's Bazar: total, your share, and who pays whom" width="720" height="1600" loading="lazy"></div>
+          <div class="panel panel-home" role="tabpanel" id="p-widget" aria-labelledby="t-widget" hidden>
+            <div class="home" role="img" aria-label="Illustration of the Saypurse widgets on a home screen">
               <div class="w-card">
                 <div class="w-top"><b>Saypurse</b><span>December · ৳1,240</span></div>
                 <div class="w-line"><span>Lunch</span><span>Today</span><span>৳250</span></div>
@@ -191,139 +135,166 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
                 <div class="w-orb"><span><svg aria-hidden="true"><use href="#i-mic"/></svg></span></div>
                 <div class="w-tile"><svg aria-hidden="true"><use href="#i-tile"/></svg><span>Tell Saypurse<small>Quick Settings tile</small></span></div>
               </div>
+              <p class="w-note">Illustration with made-up Entries</p>
             </div>
-            <p class="mock-note">Illustration with made-up Entries.</p>
           </div>
         </div>
+
+        <figure class="voice" id="voice" aria-label="Examples: a spoken sentence becomes Entries">
+          <div class="voice-said"><svg aria-hidden="true"><use href="#i-mic"/></svg><span class="voice-lang" id="voice-lang">Bangla</span><span class="voice-text bn" id="voice-text">বাজারে ৪৫০ টাকা, ফোনে রিচার্জ ১০০</span></div>
+          <ul class="voice-out" id="voice-out">
+            <li class="in"><span class="chip"><svg aria-hidden="true"><use href="#i-bag"/></svg></span><span class="entry-what">Bazar<small>Groceries · Today</small></span><span class="entry-amt">৳450</span></li>
+            <li class="in"><span class="chip"><svg aria-hidden="true"><use href="#i-phone"/></svg></span><span class="entry-what">Recharge<small>Mobile &amp; Internet · Today</small></span><span class="entry-amt">৳100</span></li>
+          </ul>
+          <div class="voice-save"><span><svg aria-hidden="true"><use href="#i-check"/></svg>Save</span></div>
+        </figure>
       </div>
+      <p class="feat-caption" id="feat-caption" aria-hidden="true">Bangla, English or both. Nothing is saved until you tap Save.</p>
     </div>
   </section>
 
-  <section class="privacy-band" id="privacy" aria-labelledby="privacy-title">
+  <section class="free" id="free" aria-labelledby="free-title">
     <div class="wrap">
-      <div class="sec-head">
-        <h2 id="privacy-title">Your phone is the database.</h2>
-        <p>No account, no Saypurse server, nothing to sign up for. Here is exactly what happens to your money data.</p>
-      </div>
+      <h2 id="free-title">Free, and it stays on your phone.</h2>
       <div class="facts">
         <div class="fact">
           <svg aria-hidden="true"><use href="#i-phone"/></svg>
-          <h3>Saved on your phone</h3>
-          <p>Entries, People and Trips are stored only on your device, with weekly backups to your Downloads folder. Lock it with your fingerprint or PIN.</p>
+          <h3>Your phone is the database</h3>
+          <p>No account, no Saypurse server. Fingerprint lock and weekly backups.</p>
         </div>
         <div class="fact">
-          <svg aria-hidden="true"><use href="#i-key"/></svg>
-          <h3>Your key, your AI</h3>
-          <p>What you say goes straight from your phone to the AI you chose, with your own key, along with a little context to file it right. Never your whole history.</p>
+          <svg aria-hidden="true"><use href="#i-gift"/></svg>
+          <h3>Free Google key</h3>
+          <p>The app opens the right page. Copy, paste, done. Plenty for everyday use.</p>
         </div>
         <div class="fact">
-          <svg aria-hidden="true"><use href="#i-user"/></svg>
-          <h3>No tracking</h3>
-          <p>No ads, no analytics, no crash reporters. The code is open, so you can check every line of that.</p>
+          <svg aria-hidden="true"><use href="#i-infinity"/></svg>
+          <h3>DeepSeek, if you want</h3>
+          <p>Add it for no daily limit. It costs very little.</p>
         </div>
       </div>
-      <a class="more" href="/privacy">Read the privacy policy<svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
-    </div>
-  </section>
-
-  <section id="keys" aria-labelledby="keys-title">
-    <div class="wrap">
-      <div class="sec-head">
-        <h2 id="keys-title">Free to start. Set up in a minute.</h2>
-        <p>Saypurse runs on an AI key you create yourself. The app walks you through it and checks the key before saving.</p>
-      </div>
-      <div class="keys">
-        <div class="key">
-          <div class="key-top"><h3>Google Gemini</h3><span class="tag">Free</span></div>
-          <p>Hears your voice and understands it. Google's free tier has a daily limit, which is plenty for personal use. On the free tier, Google may use what you send to improve its products.</p>
-        </div>
-        <div class="key">
-          <div class="key-top"><h3>DeepSeek</h3><span class="tag">Optional · costs very little</span></div>
-          <p>Add it to understand you with no daily limit. A small top-up lasts a long time. Groq can also be added as a free backup for the mic.</p>
-        </div>
-      </div>
-      <div class="score">
-        <strong class="num">69/69</strong>
-        <p>Real sentences in Bangla, English and a mix that free Gemini Flash-Lite and DeepSeek each got right in our test set.</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="privacy-band" id="maker" aria-labelledby="maker-title">
-    <div class="narrow">
-      <div class="maker">
-        <img src="https://avatars.githubusercontent.com/mohiuddin200?s=224" alt="Mohiuddin" width="112" height="112" loading="lazy">
-        <div>
-          <h2 id="maker-title">Made by Mohiuddin.</h2>
-          <p>I'm a front-end developer in Bangladesh. Saypurse is my own project, built in the open under the MIT license. Ideas, bugs and pull requests are all welcome.</p>
-          <div class="maker-links">
-            <a class="btn btn-ghost btn-sm" href="https://mohiuddin.me">mohiuddin.me</a>
-            <a class="btn btn-ghost btn-sm" href="https://github.com/mohiuddin200"><svg aria-hidden="true"><use href="#i-github"/></svg>mohiuddin200</a>
-          </div>
-        </div>
-      </div>
+      <p class="fine-print">What you say goes to the AI you chose, with your own key, so it can be understood. On Google's free tier, Google may use it to improve its products. No ads, no analytics. <a href="/privacy">Privacy policy</a></p>
     </div>
   </section>
 
   <section class="close" aria-labelledby="close-title">
     <div class="wrap">
-      <img src="/assets/icon-512.png" alt="" width="96" height="96" loading="lazy">
+      <img src="/assets/icon-512.png" alt="" width="80" height="80" loading="lazy">
       <h2 id="close-title">Next time you pay, just say it.</h2>
       <div class="cta-row">
         <a class="btn btn-primary" href="https://github.com/mohiuddin200/Saypurse/releases/latest"><svg aria-hidden="true"><use href="#i-download"/></svg>Download for Android</a>
       </div>
-      <p class="fine">Free · Open source · Coming soon to Google Play</p>
+      <p class="fine">Android 8.0 and up · Coming soon to Google Play</p>
     </div>
   </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <span>© 2026 Mohiuddin · MIT License</span>
+    <a class="maker" href="https://mohiuddin.me"><img src="https://avatars.githubusercontent.com/mohiuddin200?s=80" alt="" width="32" height="32" loading="lazy"><span>Made by Mohiuddin in Bangladesh</span></a>
     <nav aria-label="Footer">
       <a href="/privacy">Privacy policy</a>
       <a href="https://github.com/mohiuddin200/Saypurse">Source code</a>
       <a href="https://github.com/mohiuddin200/Saypurse/issues">Report a problem</a>
-      <a href="https://mohiuddin.me">mohiuddin.me</a>
+      <a href="https://github.com/mohiuddin200">GitHub</a>
     </nav>
+    <span class="legal">© 2026 Mohiuddin · MIT License</span>
   </div>
 </footer>
 
 <script>
-  // Sticky nav hairline once the page scrolls.
   const nav = document.getElementById('nav');
   addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 8), { passive: true });
-
-  // The voice card: types what someone might say, then the Entries rise in. Static when motion is reduced.
-  const examples = [
-    { said: 'রিকশা ভাড়া ৬০, চা ২০', bn: true, out: [['car', 'Rickshaw', 'Transport · Today', '৳60'], ['cup', 'Tea', 'Food · Today', '৳20']] },
-    { said: 'Rafi ke 500 taka dilam', bn: false, out: [['R', 'Gave Rafi', 'Person · Today', '৳500']] },
-    { said: 'বেতন এসেছে ৪৫,০০০, শপিং ১২০০', bn: true, out: [['in', 'Salary', 'Income · Today', '+৳45,000', true], ['bag', 'Shopping', 'Shopping · Today', '৳1,200']] },
-  ];
-  const card = document.getElementById('voice'), text = document.getElementById('voice-text'), out = document.getElementById('voice-out');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  const row = ([icon, what, sub, amt, plus]) => {
+
+  /* Hero film: plays muted on loop; the first tap for sound restarts it from the top. */
+  const film = document.getElementById('film'), sound = document.getElementById('film-sound'), playBtn = document.getElementById('film-play');
+  const icon = n => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;
+  let heardOnce = false;
+  function setSound(on) {
+    film.muted = !on;
+    sound.setAttribute('aria-pressed', on);
+    sound.innerHTML = on ? `${icon('sound-on')}<span>Sound on</span>` : `${icon('sound-off')}<span>Tap for sound</span>`;
+    sound.classList.toggle('is-on', on);
+  }
+  sound.addEventListener('click', () => {
+    const on = film.muted;
+    if (on && !heardOnce) { film.currentTime = 0; heardOnce = true; }
+    setSound(on);
+    film.play().catch(() => {});
+    playBtn.hidden = true;
+  });
+  playBtn.addEventListener('click', () => { film.play(); playBtn.hidden = true; });
+  film.addEventListener('pause', () => { if (!film.ended) playBtn.hidden = false; });
+  film.addEventListener('play', () => { playBtn.hidden = true; });
+  if (reduce) { film.removeAttribute('loop'); playBtn.hidden = false; }
+  else {
+    // Play only while the film is on screen.
+    new IntersectionObserver(([e]) => { if (e.isIntersecting) film.play().catch(() => { playBtn.hidden = false; }); else film.pause(); }, { threshold: 0.35 }).observe(film);
+  }
+
+  /* Feature tabs: one phone, five screens. Advances on its own until someone picks a tab. */
+  const tabs = [...document.querySelectorAll('[role=tab]')], panels = [...document.querySelectorAll('[role=tabpanel]')];
+  const stage = document.querySelector('.feat-stage'), caption = document.getElementById('feat-caption');
+  const STEP = 6500;
+  let current = 0, auto = !reduce, timer = null, visible = false;
+  function show(i, focus = false) {
+    current = i;
+    tabs.forEach((t, k) => { const on = k === i; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; t.classList.remove('run'); });
+    panels.forEach((p, k) => { p.hidden = false; p.classList.toggle('on', k === i); if (k !== i) setTimeout(() => { if (!p.classList.contains('on')) p.hidden = true; }, 450); });
+    stage.classList.toggle('talk', i === 0);
+    caption.textContent = tabs[i].querySelector('small').textContent;
+    if (focus) tabs[i].focus();
+    schedule();
+  }
+  function schedule() {
+    clearTimeout(timer);
+    if (!auto || !visible) return;
+    const t = tabs[current];
+    void t.offsetWidth; t.classList.add('run');
+    timer = setTimeout(() => show((current + 1) % tabs.length), STEP);
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => { auto = false; show(i); });
+    t.addEventListener('keydown', e => {
+      const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      if (d) { e.preventDefault(); auto = false; show((current + d + tabs.length) % tabs.length, true); }
+      if (e.key === 'Home') { e.preventDefault(); auto = false; show(0, true); }
+      if (e.key === 'End') { e.preventDefault(); auto = false; show(tabs.length - 1, true); }
+    });
+  });
+  stage.addEventListener('mouseenter', () => { clearTimeout(timer); tabs[current].classList.remove('run'); });
+  stage.addEventListener('mouseleave', schedule);
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) schedule(); else { clearTimeout(timer); tabs[current].classList.remove('run'); } }, { threshold: 0.4 }).observe(stage);
+
+  /* The voice card on the Talk tab: what someone might say, and the Entries it becomes. */
+  const examples = [
+    { lang: 'Bangla', said: 'বাজারে ৪৫০ টাকা, ফোনে রিচার্জ ১০০', bn: true, out: [['bag', 'Bazar', 'Groceries · Today', '৳450'], ['phone', 'Recharge', 'Mobile & Internet · Today', '৳100']] },
+    { lang: 'Banglish', said: 'Rafi ke 500 taka dilam', bn: false, out: [['R', 'Gave Rafi', 'Rafi now owes you', '৳500']] },
+    { lang: 'English', said: 'Lunch 250, rickshaw 60', bn: false, out: [['cup', 'Lunch', 'Food · Today', '৳250'], ['car', 'Rickshaw', 'Transport · Today', '৳60']] },
+  ];
+  const card = document.getElementById('voice'), text = document.getElementById('voice-text'), lang = document.getElementById('voice-lang'), out = document.getElementById('voice-out');
+  const row = ([ic, what, sub, amt]) => {
     const li = document.createElement('li');
-    const chip = icon.length === 1 ? icon : `<svg aria-hidden="true"><use href="#i-${icon}"/></svg>`;
-    li.innerHTML = `<span class="chip">${chip}</span><span class="entry-what">${what}<small>${sub}</small></span><span class="entry-amt${plus ? ' plus' : ''}">${amt}</span>`;
+    const chip = ic.length === 1 ? ic : icon(ic);
+    li.innerHTML = `<span class="chip">${chip}</span><span class="entry-what">${what}<small>${sub}</small></span><span class="entry-amt">${amt}</span>`;
     return li;
   };
-  async function play() {
+  async function voice() {
     for (let i = 0; ; i = (i + 1) % examples.length) {
+      while (current !== 0 || !visible) await wait(400);
       const ex = examples[i];
-      card.classList.remove('done');
-      out.innerHTML = '';
-      text.textContent = '';
-      text.classList.toggle('bn', ex.bn);
-      for (const ch of Array.from(ex.said)) { text.textContent += ch; await wait(ch === ' ' ? 40 : 65); }
-      await wait(450);
-      for (const r of ex.out) { const li = row(r); out.append(li); requestAnimationFrame(() => requestAnimationFrame(() => li.classList.add('in'))); await wait(260); }
+      card.classList.remove('done'); out.innerHTML = ''; text.textContent = '';
+      lang.textContent = ex.lang; text.classList.toggle('bn', ex.bn);
+      for (const ch of Array.from(ex.said)) { text.textContent += ch; await wait(ch === ' ' ? 40 : 62); }
+      await wait(400);
+      for (const r of ex.out) { const li = row(r); out.append(li); requestAnimationFrame(() => requestAnimationFrame(() => li.classList.add('in'))); await wait(240); }
       card.classList.add('done');
-      await wait(2800);
+      await wait(2200);
     }
   }
-  if (!reduce) wait(900).then(play); else card.classList.add('done');
+  if (reduce) card.classList.add('done'); else voice();
 </script>
 </body>
 </html>
