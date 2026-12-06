@@ -72,6 +72,9 @@ dependencies {
     implementation("androidx.fragment:fragment-ktx:1.8.6")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("androidx.glance:glance-appwidget:1.1.1")
+    // Google sign-in for Drive backups (drive.appdata scope only); Drive itself is called over HTTP in :core.
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
 
     val room = "2.7.1"
     implementation("androidx.room:room-runtime:$room")

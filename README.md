@@ -68,7 +68,7 @@ Forget to note things? Turn on the **Gentle reminder** in Settings and pick a ti
 ### 🛡️ Private and safe
 - 🔐 Optional **fingerprint / PIN lock**.
 - 🔑 API keys are **encrypted with the Android Keystore**.
-- 💾 **Automatic weekly backup** to `Downloads/Saypurse`, plus *Back up now*, which you can share to Google Drive. Restore everything on a new phone in one tap.
+- 💾 **Daily backup to your own Google Drive** (a hidden folder only Saypurse can see), plus a weekly backup file in `Downloads/Saypurse`. Restore everything on a new phone in one tap.
 - 📴 **Works offline.** No internet? Your words are kept as *Pending* and handled when you're back online.
 - 🧹 **Clear conversation** to tidy up the chat while keeping every Entry, Person and Trip, or **Delete all data** to start over completely.
 
