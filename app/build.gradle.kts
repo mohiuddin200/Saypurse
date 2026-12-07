@@ -15,8 +15,8 @@ android {
         applicationId = "app.saypurse" // Store ID, permanent once on Play.
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.7.0"
+        versionCode = 11
+        versionName = "1.7.1"
     }
 
     // The release key lives outside the repo (see scripts/env.sh). Without it, release builds stay unsigned.
