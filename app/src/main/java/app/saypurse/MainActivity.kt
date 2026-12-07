@@ -21,6 +21,8 @@ import app.saypurse.data.WavRecorder
 import app.saypurse.data.DriveBackup
 import androidx.activity.result.IntentSenderRequest
 import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
 import app.saypurse.ui.ConversationActions
 import app.saypurse.ui.ConversationScreen
 import app.saypurse.ui.ConversationState
@@ -102,14 +104,26 @@ class MainActivity : FragmentActivity() {
     private var driveFound by mutableStateOf<Pair<DriveBackup.Found, Boolean>?>(null)
 
     private val driveConsent = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
-        val token = if (r.resultCode == RESULT_OK) {
-            runCatching { Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(r.data).accessToken }.getOrNull()
-        } else null
+        // Google also reports its own refusals (e.g. the app isn't registered for sign-in) as a cancelled
+        // result, so the reason is read from the result whatever its code; only a real back-out stays quiet.
+        val outcome = runCatching { Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(r.data).accessToken }
+        val token = outcome.getOrNull()
         if (token != null) {
             finishDrive(token)
         } else {
             driveBusy = false
-            if (r.resultCode == RESULT_OK) Toast.makeText(this, "Couldn't connect Google Drive.", Toast.LENGTH_LONG).show()
+            val refusal = outcome.exceptionOrNull() as? ApiException
+            val backedOut = r.data == null || refusal?.statusCode == CommonStatusCodes.CANCELED
+            if (!backedOut || r.resultCode == RESULT_OK) {
+                // A toast shows two lines, so Google's long status text is boiled down to what the Owner can act on.
+                val message = when {
+                    "UNREGISTERED_ON_API_CONSOLE" in refusal?.status?.statusMessage.orEmpty() ->
+                        "This build of Saypurse isn't registered with Google yet, so Drive can't connect."
+                    refusal != null -> "Google didn't let Saypurse connect to Drive (error ${refusal.statusCode})."
+                    else -> "Google didn't let Saypurse connect to Drive."
+                }
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            }
         }
     }
 
