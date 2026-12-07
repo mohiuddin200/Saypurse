@@ -78,4 +78,44 @@ class LedgerTest {
     fun `similar names come first`() {
         assertEquals("Rafi", similarPeople("Rafiq", listOf("Tanvir", "Rafi", "Mehedi")).first())
     }
+
+    @Test
+    fun `only names that could be the same one are close`() {
+        assertEquals(listOf("Mahbubur"), closePeople("Mahbub", listOf("Tanvir", "Mahbubur", "Mehedi")))
+        assertEquals(listOf("Sharif"), closePeople("Shorif", listOf("Sharif", "Rafi")))
+        assertEquals(emptyList<String>(), closePeople("Mahbub", listOf("Tanvir", "Rafi", "Mehedi")))
+        assertEquals(emptyList<String>(), closePeople("Rafi", listOf("Rafi")))
+    }
+
+    private fun gave(person: String, amount: Long = 100) =
+        DraftEntry(Kind.PERSON, amount, "2026-12-01", person = person, direction = Direction.GAVE)
+
+    @Test
+    fun `renaming a person in a draft changes every entry that names them`() {
+        val draft = listOf(gave("Shorif"), DraftEntry(Kind.EXPENSE, 50, "2026-12-01", label = "Food"), gave("Shorif"), gave("Rafi"))
+        val out = renameDraftPerson(draft, "Shorif", "Shafiq", people = listOf("Rafi"))
+        assertEquals(listOf("Shafiq", null, "Shafiq", "Rafi"), out.map { it.person })
+        assertEquals(listOf<String?>(null, null, null, null), out.map { it.heard })
+    }
+
+    @Test
+    fun `a misheard name close to a saved person is kept as their alias`() {
+        val out = renameDraftPerson(listOf(gave("Shorif")), "Shorif", "sharif", people = listOf("Sharif", "Rafi"))
+        assertEquals("Sharif", out.single().person)
+        assertEquals("Shorif", out.single().heard)
+    }
+
+    @Test
+    fun `a wrong name that is nothing like the saved person leaves no alias`() {
+        val out = renameDraftPerson(listOf(gave("Karim")), "Karim", "Sharif", people = listOf("Sharif"))
+        assertEquals("Sharif", out.single().person)
+        assertEquals(null, out.single().heard)
+    }
+
+    @Test
+    fun `moving entries from one saved person to another leaves no alias`() {
+        val out = renameDraftPerson(listOf(gave("Sharif")), "Sharif", "Sharifa", people = listOf("Sharif", "Sharifa"))
+        assertEquals("Sharifa", out.single().person)
+        assertEquals(null, out.single().heard)
+    }
 }

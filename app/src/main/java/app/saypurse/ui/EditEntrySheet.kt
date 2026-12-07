@@ -148,6 +148,8 @@ fun EditEntrySheet(
                                     person = if (kind == Kind.PERSON) person.trim() else null,
                                     direction = if (kind == Kind.PERSON) direction else null,
                                     note = note.trim(),
+                                    // Still the Person the Owner matched this name to: keep what was first heard for the Alias.
+                                    heard = entry.heard.takeIf { kind == Kind.PERSON && person.trim() == entry.person },
                                 ),
                             )
                         },

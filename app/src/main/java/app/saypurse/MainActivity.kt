@@ -491,11 +491,11 @@ class MainActivity : FragmentActivity() {
                     toggleMic = { if (recordingSeconds == null) startRecordingWithPermission() else stopRecording() },
                     cancelMic = { cancelRecording() },
                     toggleMute = { if (recordingSeconds != null) { micMuted = !micMuted; recorder.muted = micMuted } },
-                    approve = { id -> app.scope.launch { repo.approve(id) } },
+                    approve = { id -> app.scope.launch { repo.approve(id).takeIf { it.isNotEmpty() }?.let { toast("${it.joinToString()} added to People.") } } },
                     discard = { id -> app.scope.launch { repo.discard(id) } },
                     editDraft = { id, entries -> app.scope.launch { repo.editDraft(id, entries) } },
                     openSettings = { settingsFrom = Screen.CONVERSATION; screen = Screen.SETTINGS },
-                    resolveName = { id, heard, existing -> app.scope.launch { resolveName(id, heard, existing) } },
+                    renamePerson = { id, from, to -> app.scope.launch { repo.renameDraftPerson(id, from, to) } },
                     confirmAction = { id -> app.scope.launch { repo.confirmAction(id) } },
                     approveCorrection = { id -> app.scope.launch { repo.approveCorrection(id) } },
                     openPerson = { name -> openPerson(name) },
@@ -526,16 +526,6 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun toast(text: String) = runOnUiThread { Toast.makeText(this, text, Toast.LENGTH_LONG).show() }
-
-    private suspend fun resolveName(messageId: Long, heard: String, existing: String?) {
-        val m = repo.messageById(messageId) ?: return
-        val updated = repo.draftOf(m).map { e ->
-            if (e.person != heard) e
-            else if (existing == null) e.copy(confirmedNew = true)
-            else e.copy(person = existing, heard = heard)
-        }
-        repo.editDraft(messageId, updated)
-    }
 
     private fun openPerson(name: String) {
         lifecycleScope.launch {
