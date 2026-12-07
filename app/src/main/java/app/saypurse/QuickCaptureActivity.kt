@@ -91,6 +91,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import app.saypurse.core.DraftEntry
 import app.saypurse.core.Kind
+import app.saypurse.core.closePeople
 import app.saypurse.data.MessageRow
 import app.saypurse.data.WavRecorder
 import app.saypurse.ui.Saypurse
@@ -556,8 +557,11 @@ class QuickCaptureActivity : ComponentActivity() {
     private fun DraftResult(m: MessageRow) {
         val entries = repo.draftOf(m)
         val knownNames by produceState<Set<String>?>(null) { value = repo.knownNames.first() }
-        val unknown = entries.filter { it.kind == Kind.PERSON && !it.confirmedNew && it.heard == null }
-            .mapNotNull { it.person }.filter { n -> knownNames?.let { n.lowercase().trim() !in it } == true }
+        val people by produceState(emptyList<String>()) { value = repo.people.first().map { it.person.name } }
+        val unknown = entries.filter { it.kind == Kind.PERSON && it.heard == null }
+            .mapNotNull { it.person }.filter { n -> knownNames?.let { n.lowercase().trim() !in it } == true }.distinct()
+        // A new name is saved as a new Person. Only one that may be a saved Person misheard needs the full app.
+        val unsure = unknown.filter { closePeople(it, people).isNotEmpty() }
 
         // A long Draft scrolls inside the sheet, so the Save and Discard buttons below always stay on screen.
         val maxList = (LocalConfiguration.current.screenHeightDp * 0.5f).dp
@@ -588,14 +592,20 @@ class QuickCaptureActivity : ComponentActivity() {
         Spacer(Modifier.size(12.dp))
         when {
             saved -> Text("Saved ✓", style = MaterialTheme.typography.titleMedium, color = Saypurse.colors.accentText)
-            unknown.isNotEmpty() -> {
-                Text("${unknown.joinToString()} is new to me. Finish this in Saypurse.", style = MaterialTheme.typography.bodyMedium)
+            unsure.isNotEmpty() -> {
+                Text(
+                    "${unsure.joinToString()} is new to me. Did you mean ${closePeople(unsure.first(), people).first()}? Check it in Saypurse.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                     TextButton(onClick = { close() }) { Text("Later") }
                     Button(onClick = { openSaypurse() }) { Text("Open Saypurse") }
                 }
             }
-            else -> Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+            else -> Row(horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                if (unknown.isNotEmpty()) {
+                    Text("Adds ${unknown.joinToString()} to People", Modifier.weight(1f), color = Saypurse.colors.muted, fontSize = 13.sp)
+                }
                 TextButton(onClick = { app.scope.launch { repo.discard(m.id) }; close() }) { Text("Discard") }
                 Spacer(Modifier.size(8.dp))
                 Button(onClick = {

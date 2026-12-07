@@ -33,6 +33,7 @@ import app.saypurse.core.TripExpense
 import app.saypurse.core.TripInfo
 import app.saypurse.core.TripItem
 import app.saypurse.core.TripStart
+import app.saypurse.core.renameDraftPerson as renameInDraft
 import app.saypurse.core.settleUp
 import app.saypurse.core.shareOf
 import app.saypurse.core.tripBalances
@@ -43,6 +44,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -463,10 +465,14 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
         dao.update(m.copy(draftJson = draftJson.encodeToString(draftSerializer, entries)))
     }
 
-    suspend fun approve(messageId: Long) {
-        val m = dao.message(messageId) ?: return
-        if (m.state != "open") return
+    /** Saves an open Draft. Returns the People it added: any name in it that was not saved yet. */
+    suspend fun approve(messageId: Long): List<String> {
+        val m = dao.message(messageId) ?: return emptyList()
+        if (m.state != "open") return emptyList()
         val entries = draftOf(m)
+        val known = knownNames.first()
+        val added = entries.filter { it.kind == Kind.PERSON && it.heard == null }
+            .mapNotNull { it.person?.trim() }.filter { it.lowercase() !in known }.distinctBy { it.lowercase() }
         val labels = entries.filter { it.kind != Kind.PERSON && it.newLabel && it.label != null }
             .map { LabelRow(it.kind.dbName, it.label!!, position = 100) }
         dao.saveDraft(
@@ -482,14 +488,15 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
                 )
             },
         )
+        return added
     }
 
-    /** Names in this Draft that are neither a saved Person nor an Alias, and not yet confirmed as new. */
-    fun unknownNames(entries: List<DraftEntry>, known: Set<String>): List<String> =
-        entries.filter { it.kind == Kind.PERSON && !it.confirmedNew && it.heard == null }
-            .mapNotNull { it.person }
-            .filter { it.lowercase().trim() !in known }
-            .distinct()
+    /** Fixes a Person's name on every Entry of an open Draft that names them. */
+    suspend fun renameDraftPerson(messageId: Long, from: String, to: String) {
+        val m = dao.message(messageId) ?: return
+        if (m.state != "open") return
+        editDraft(messageId, renameInDraft(draftOf(m), from, to, dao.peopleFlow().first().map { it.name }))
+    }
 
     suspend fun discard(messageId: Long) {
         val m = dao.message(messageId) ?: return

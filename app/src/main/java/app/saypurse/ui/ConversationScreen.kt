@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Luggage
 import androidx.compose.material.icons.outlined.Mic
@@ -89,6 +90,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.saypurse.core.Action
@@ -102,6 +104,7 @@ import app.saypurse.core.SavedEntry
 import app.saypurse.core.TripExpense
 import app.saypurse.core.TripItem
 import app.saypurse.core.TripStart
+import app.saypurse.core.closePeople
 import app.saypurse.core.similarPeople
 import app.saypurse.data.MessageRow
 import app.saypurse.data.TripView
@@ -147,8 +150,8 @@ class ConversationActions(
     val discard: (Long) -> Unit,
     val editDraft: (Long, List<DraftEntry>) -> Unit,
     val openSettings: () -> Unit,
-    /** [existing] null means the Owner said it's a new Person. */
-    val resolveName: (messageId: Long, heard: String, existing: String?) -> Unit,
+    /** Changes a Person's name on every Entry of an open Draft that names them. */
+    val renamePerson: (messageId: Long, from: String, to: String) -> Unit,
     val confirmAction: (Long) -> Unit,
     val approveCorrection: (Long) -> Unit,
     val openPerson: (String) -> Unit,
@@ -172,6 +175,7 @@ fun ConversationScreen(s: ConversationState, a: ConversationActions) {
     val c = Saypurse.colors
     var editing by remember { mutableStateOf<Pair<MessageRow, Int>?>(null) }
     var editingTrip by remember { mutableStateOf<Pair<MessageRow, Int>?>(null) }
+    var naming by remember { mutableStateOf<Pair<MessageRow, String>?>(null) }
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val recording = s.recordingSeconds != null
@@ -244,7 +248,7 @@ fun ConversationScreen(s: ConversationState, a: ConversationActions) {
                             when {
                                 m.fromOwner && m.state == "review" -> ReviewBubble(m, a)
                                 m.fromOwner -> OwnerBubble(m)
-                                m.type == "draft" -> DraftCard(m, s.draftOf(m), s, a, onEdit = { i -> editing = m to i })
+                                m.type == "draft" -> DraftCard(m, s.draftOf(m), s, a, onEdit = { i -> editing = m to i }, onName = { n -> naming = m to n })
                                 m.type == "trip_draft" -> TripDraftCard(m, s.tripItemsOf(m), a, onEdit = { i -> editingTrip = m to i })
                                 m.type == "trip_start" -> s.tripStartOf(m)?.let { TripStartCard(m, it, a) }
                                 m.type == "action" -> ActionCard(m, s.actionOf(m), a)
@@ -376,6 +380,15 @@ fun ConversationScreen(s: ConversationState, a: ConversationActions) {
         TypeInstead(a)
     }
 
+    naming?.let { (m, name) ->
+        PersonNameSheet(
+            name = name,
+            people = s.peopleNames,
+            count = s.draftOf(m).count { it.kind == Kind.PERSON && it.person?.trim().equals(name.trim(), true) },
+            onDismiss = { naming = null },
+            onSave = { to -> a.renamePerson(m.id, name, to); naming = null },
+        )
+    }
     editing?.let { (m, index) ->
         val entries = s.draftOf(m)
         EditEntrySheet(
@@ -655,10 +668,10 @@ private fun TripDraftCard(m: MessageRow, items: List<TripItem>, a: ConversationA
             items.forEachIndexed { i, x ->
                 if (i > 0) HorizontalDivider(color = c.border)
                 val crossed = m.state == "discarded" || m.state == "replaced"
-                TripItemLine(x, crossed, if (open) Modifier.clickable { onEdit(i) } else Modifier.clickable { x.trip?.let(a.openTrip) })
+                TripItemLine(x, crossed, if (open) Modifier.clickable { onEdit(i) } else Modifier.clickable { x.trip?.let(a.openTrip) }, editable = open)
             }
             when (m.state) {
-                "open" -> CardActions(hint = "Tap a line to change it", onDiscard = { a.discard(m.id) }, onSave = { a.approveTripDraft(m.id) })
+                "open" -> CardActions(hint = "Tap a pencil to fix it", onDiscard = { a.discard(m.id) }, onSave = { a.approveTripDraft(m.id) })
                 "approved" -> StatusLine("Saved to ${items.firstOrNull()?.trip ?: "the trip"} ✓", good = true)
                 "discarded" -> StatusLine("Discarded")
                 "replaced" -> StatusLine("Replaced by your correction")
@@ -668,7 +681,7 @@ private fun TripDraftCard(m: MessageRow, items: List<TripItem>, a: ConversationA
 }
 
 @Composable
-private fun TripItemLine(x: TripItem, crossed: Boolean, modifier: Modifier) {
+private fun TripItemLine(x: TripItem, crossed: Boolean, modifier: Modifier, editable: Boolean = false) {
     val c = Saypurse.colors
     val deco = if (crossed) TextDecoration.LineThrough else null
     val payer = x.paidBy ?: ME
@@ -693,6 +706,7 @@ private fun TripItemLine(x: TripItem, crossed: Boolean, modifier: Modifier) {
             Text(listOf(sub, dayLabel(x.date)).joinToString(" · "), color = c.muted, fontSize = 13.sp, textDecoration = deco)
         }
         Text(taka(x.amount), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textDecoration = deco)
+        if (editable) EditMark()
     }
 }
 
@@ -794,34 +808,56 @@ private fun DraftCard(
     s: ConversationState,
     a: ConversationActions,
     onEdit: (Int) -> Unit,
+    onName: (String) -> Unit,
 ) {
     val c = Saypurse.colors
     val open = m.state == "open"
-    val unknown = if (!open) emptyList() else entries
-        .filter { it.kind == Kind.PERSON && !it.confirmedNew && it.heard == null }
-        .mapNotNull { it.person }.distinct()
-        .filter { it.lowercase().trim() !in s.knownNames }
+    val crossed = m.state == "discarded" || m.state == "replaced"
+    // Each Person's Entries sit together under their name, where the first of them was said.
+    val groups = LinkedHashMap<String, MutableList<Int>>()
+    entries.forEachIndexed { i, e ->
+        val key = if (e.kind == Kind.PERSON && e.person != null) "p:" + e.person!!.lowercase().trim() else "e:$i"
+        groups.getOrPut(key) { mutableListOf() }.add(i)
+    }
     SaypurseCard(Modifier.fillMaxWidth(), highlight = open, shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(14.dp)) {
             if (m.text.isNotBlank()) {
                 Text(m.text, color = c.muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
             }
-            entries.forEachIndexed { i, e ->
-                if (i > 0) HorizontalDivider(color = c.border)
-                val click = when {
-                    open -> Modifier.clickable { onEdit(i) }
-                    m.state == "approved" && e.kind == Kind.PERSON && e.person != null ->
-                        Modifier.clickable { a.openPerson(e.person!!) }
-                    else -> Modifier
+            groups.values.forEachIndexed { g, indexes ->
+                if (g > 0) HorizontalDivider(color = c.border)
+                val first = entries[indexes.first()]
+                if (first.kind != Kind.PERSON || first.person == null) {
+                    EntryLine(first, crossed, editable = open, modifier = if (open) Modifier.clickable { onEdit(indexes.first()) } else Modifier)
+                } else {
+                    val name = first.person!!
+                    // A name already matched to a saved Person ([DraftEntry.heard]) is not new.
+                    val isNew = open && first.heard == null && name.lowercase().trim() !in s.knownNames
+                    PersonHeader(
+                        name, isNew, crossed, editable = open,
+                        modifier = when {
+                            open -> Modifier.clickable(onClickLabel = "Change name") { onName(name) }
+                            m.state == "approved" -> Modifier.clickable { a.openPerson(name) }
+                            else -> Modifier
+                        },
+                    )
+                    if (isNew) DidYouMean(closePeople(name, s.peopleNames)) { a.renamePerson(m.id, name, it) }
+                    indexes.forEach { i ->
+                        EntryLine(
+                            entries[i], crossed, editable = open, underPerson = true,
+                            modifier = when {
+                                open -> Modifier.clickable { onEdit(i) }
+                                m.state == "approved" -> Modifier.clickable { a.openPerson(name) }
+                                else -> Modifier
+                            },
+                        )
+                    }
                 }
-                EntryLine(e, crossed = m.state == "discarded" || m.state == "replaced", modifier = click)
             }
-            unknown.forEach { name -> WhoIs(name, s.peopleNames) { existing -> a.resolveName(m.id, name, existing) } }
             when (m.state) {
                 "open" -> CardActions(
-                    hint = "Tap a line to change it",
+                    hint = "Tap a pencil to fix it",
                     onDiscard = { a.discard(m.id) },
-                    saveEnabled = unknown.isEmpty(),
                     onSave = { a.approve(m.id) },
                 )
                 "approved" -> StatusLine("Saved ✓", good = true)
@@ -832,17 +868,87 @@ private fun DraftCard(
     }
 }
 
-/** "Who is Rafiq?" with the most similar known People and "New person". */
+/** The Person a group of Draft Entries is with, shown once. Tapping it changes the name on all of them. */
+@Composable
+private fun PersonHeader(name: String, isNew: Boolean, crossed: Boolean, editable: Boolean, modifier: Modifier) {
+    val c = Saypurse.colors
+    Row(
+        modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Tile(Tone.ACCENT, size = 40.dp, letter = initial(name))
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                name, Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
+                textDecoration = if (crossed) TextDecoration.LineThrough else null,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            if (isNew) NewTag()
+        }
+        if (editable) EditMark()
+    }
+}
+
+/** An unfamiliar name is saved as a new Person unless the Owner says it is one of these. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WhoIs(name: String, people: List<String>, choose: (String?) -> Unit) {
-    Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Who is $name?", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            similarPeople(name, people).forEach { p -> SaypurseChip("Same as $p", onClick = { choose(p) }) }
-            SaypurseChip("New person", selected = true, onClick = { choose(null) })
-        }
+private fun DidYouMean(close: List<String>, use: (String) -> Unit) {
+    if (close.isEmpty()) return
+    FlowRow(
+        Modifier.padding(start = 52.dp, top = 2.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Did you mean", color = Saypurse.colors.muted, fontSize = 13.sp)
+        close.forEach { p -> SaypurseChip("Use $p", onClick = { use(p) }) }
     }
+}
+
+@Composable
+private fun NewTag() {
+    val c = Saypurse.colors
+    Text(
+        "NEW", Modifier.padding(start = 8.dp).clip(RoundedCornerShape(6.dp)).background(c.infoSoft)
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+        color = c.info, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+    )
+}
+
+/** The pencil that says a line of an open Draft can be tapped and changed. */
+@Composable
+private fun EditMark() {
+    Icon(Icons.Outlined.Edit, "Change", tint = Saypurse.colors.muted, modifier = Modifier.size(18.dp))
+}
+
+/** Fix a Person's name once for every Entry of the Draft that names them: type it, or pick a saved Person. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PersonNameSheet(name: String, people: List<String>, count: Int, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    val c = Saypurse.colors
+    var text by remember { mutableStateOf(name) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.surface, titleContentColor = c.text, textContentColor = c.text,
+        title = { Text("Who is this?", fontWeight = FontWeight.SemiBold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (count > 1) Text("Changes the name on all $count entries.", color = c.muted, fontSize = 13.sp)
+                SaypurseField(text, { text = it }, label = "Name")
+                if (people.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        similarPeople(name, people, max = 6).forEach { p ->
+                            SaypurseChip(p, selected = p.equals(text.trim(), true), onClick = { text = p })
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(text) }, enabled = text.isNotBlank()) { Text("Done", color = if (text.isNotBlank()) c.accentText else c.muted) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = c.muted) } },
+    )
 }
 
 /** The answer to a Question: one sentence, the breakdown, and the Entries behind it on tap. */
@@ -987,7 +1093,7 @@ private fun ActionCard(m: MessageRow, action: Action?, a: ConversationActions) {
 }
 
 @Composable
-private fun EntryLine(e: DraftEntry, crossed: Boolean, modifier: Modifier) {
+private fun EntryLine(e: DraftEntry, crossed: Boolean, modifier: Modifier, editable: Boolean = false, underPerson: Boolean = false) {
     val c = Saypurse.colors
     val deco = if (crossed) TextDecoration.LineThrough else null
     Row(
@@ -995,26 +1101,20 @@ private fun EntryLine(e: DraftEntry, crossed: Boolean, modifier: Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        when (e.kind) {
-            Kind.EXPENSE -> Tile(Tone.INFO, size = 40.dp, icon = Icons.Outlined.Receipt)
-            Kind.INCOME -> Tile(Tone.POSITIVE, size = 40.dp, icon = Icons.Outlined.Payments)
-            Kind.PERSON -> Tile(
-                if (e.direction == Direction.GAVE) Tone.POSITIVE else Tone.ACCENT,
-                size = 40.dp, letter = initial(e.person),
-            )
+        when {
+            // Under a Person's name the line only says which way the money went.
+            underPerson -> Spacer(Modifier.size(width = 40.dp, height = 1.dp))
+            e.kind == Kind.EXPENSE -> Tile(Tone.INFO, size = 40.dp, icon = Icons.Outlined.Receipt)
+            e.kind == Kind.INCOME -> Tile(Tone.POSITIVE, size = 40.dp, icon = Icons.Outlined.Payments)
+            else -> Tile(Tone.ACCENT, size = 40.dp, letter = initial(e.person))
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(headline(e), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, textDecoration = deco)
-                if (e.newLabel && e.kind != Kind.PERSON) {
-                    Text(
-                        "NEW", Modifier.padding(start = 8.dp).clip(RoundedCornerShape(6.dp)).background(c.infoSoft)
-                            .padding(horizontal = 6.dp, vertical = 1.dp),
-                        color = c.info, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                    )
-                }
+                val title = if (underPerson) directionWords(e.direction ?: Direction.GAVE, e.person.orEmpty()) else headline(e)
+                Text(title, fontWeight = if (underPerson) FontWeight.Medium else FontWeight.SemiBold, fontSize = if (underPerson) 15.sp else 16.sp, textDecoration = deco)
+                if (e.newLabel && e.kind != Kind.PERSON) NewTag()
             }
-            val sub = listOf(kindName(e.kind), dayLabel(e.date), e.note).filter { it.isNotBlank() }.joinToString(" · ")
+            val sub = listOf(if (underPerson) "" else kindName(e.kind), dayLabel(e.date), e.note).filter { it.isNotBlank() }.joinToString(" · ")
             Text(sub, color = c.muted, fontSize = 13.sp, textDecoration = deco)
         }
         Text(
@@ -1022,5 +1122,6 @@ private fun EntryLine(e: DraftEntry, crossed: Boolean, modifier: Modifier) {
             fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textDecoration = deco,
             color = if (e.kind == Kind.INCOME) c.positive else c.text,
         )
+        if (editable) EditMark()
     }
 }

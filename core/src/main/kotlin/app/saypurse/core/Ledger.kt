@@ -85,3 +85,33 @@ fun nameDistance(a: String, b: String): Int {
 /** Known People most like [name], closest first. */
 fun similarPeople(name: String, known: List<String>, max: Int = 3): List<String> =
     known.sortedBy { nameDistance(name, it) }.take(max)
+
+/** True when [a] and [b] could be one name heard two ways: a letter or two apart, or one starts with the other. */
+fun isCloseName(a: String, b: String): Boolean {
+    val x = a.lowercase().trim()
+    val y = b.lowercase().trim()
+    if (x.isEmpty() || y.isEmpty() || x == y) return false
+    val short = minOf(x.length, y.length)
+    if (short >= 4 && (x.startsWith(y) || y.startsWith(x))) return true
+    return nameDistance(x, y) <= if (short <= 4) 1 else 2
+}
+
+/** Known People an unfamiliar [name] may really be, closest first. Empty when nobody is close. */
+fun closePeople(name: String, known: List<String>, max: Int = 2): List<String> =
+    known.filter { isCloseName(name, it) }.sortedBy { nameDistance(name, it) }.take(max)
+
+/**
+ * Changes the Person [from] to [to] on every Entry of a Draft that names them, so a misheard name is fixed once.
+ * When [to] is a saved Person and the name first heard is close to theirs, it is kept to be saved as an Alias.
+ */
+fun renameDraftPerson(entries: List<DraftEntry>, from: String, to: String, people: List<String>): List<DraftEntry> {
+    val target = to.trim()
+    if (target.isEmpty()) return entries
+    val saved = people.firstOrNull { it.trim().equals(target, true) }
+    return entries.map { e ->
+        if (e.kind != Kind.PERSON || e.person?.trim().equals(from.trim(), true) != true) return@map e
+        val first = e.heard ?: from
+        val alias = first.takeIf { saved != null && people.none { p -> p.trim().equals(first.trim(), true) } && isCloseName(first, saved) }
+        e.copy(person = saved ?: target, heard = alias, confirmedNew = false)
+    }
+}
