@@ -16,6 +16,7 @@ import androidx.core.content.FileProvider
 import app.saypurse.core.Direction
 import app.saypurse.core.LedgerLine
 import app.saypurse.core.describeBalance
+import app.saypurse.core.words
 import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -71,10 +72,10 @@ object Statement {
         val small = paint(26f, muted)
 
         val dateCol = 170
-        val amountCol = 260
+        val amountCol = 400
         val midWidth = (W - 2 * PAD - dateCol - amountCol).toInt()
         val rows = lines.reversed().map { l ->
-            val w = directionWords(l.txn.direction, person)
+            val w = l.words(person, owner.ifBlank { "You" })
             val n = l.txn.note.ifBlank { "" }
             Triple(l, layout(w, words, midWidth, 1), if (n.isEmpty()) null else layout(n, note, midWidth))
         }
@@ -113,8 +114,8 @@ object Statement {
         c.drawRoundRect(box, 36f, 36f, bg)
         // Read by the Person too, so it names both sides instead of saying "you".
         val who = when {
-            balance > 0 -> if (owner.isBlank()) "$person will give back" else "$person will give $owner"
-            balance < 0 -> if (owner.isBlank()) "To give back to $person" else "$owner will give $person"
+            balance > 0 -> if (owner.isBlank()) "$person has to pay" else "$person has to pay $owner"
+            balance < 0 -> if (owner.isBlank()) "To pay $person" else "$owner has to pay $person"
             else -> describeBalance(balance, person)
         }
         c.drawText(who, PAD + 40, top + 70, label)
@@ -140,22 +141,28 @@ object Statement {
             n?.let { c.translate(0f, w.height.toFloat() + 4); it.draw(c) }
             c.restore()
 
-            val sign = if (l.txn.direction == Direction.GAVE) "+" else "−"
             amount.color = when (l.txn.direction) {
                 Direction.GAVE -> ink
                 Direction.RECEIVED -> green
                 Direction.FORGAVE -> muted
             }
-            val amt = sign + taka(l.txn.amount)
+            val amt = taka(l.txn.amount)
             c.drawText(amt, W - PAD - amount.measureText(amt), y + 56, amount)
-            val run = "bal " + (if (l.balanceAfter < 0) "−" else "") + taka(abs(l.balanceAfter))
+            // In words, since the Person reads it too: who still has to pay after this line.
+            val left = taka(abs(l.balanceAfter))
+            val run = TextUtils.ellipsize(
+                when {
+                    l.balanceAfter > 0 -> "$person has to pay $left"
+                    l.balanceAfter < 0 -> if (owner.isBlank()) "To pay $person $left" else "$owner has to pay $left"
+                    else -> "Settled"
+                },
+                small, amountCol.toFloat(), TextUtils.TruncateAt.END,
+            ).toString()
             c.drawText(run, W - PAD - small.measureText(run), y + 94, small)
             y += h
         }
         c.drawLine(PAD, y, W - PAD, y, sep)
 
-        val foot = "+ means $person will give more · − means less"
-        c.drawText(foot, PAD, y + 56, small)
         val mark = "Kept with Saypurse"
         c.drawText(mark, W - PAD - small.measureText(mark), y + 100, small)
         return bmp

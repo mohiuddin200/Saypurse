@@ -51,7 +51,7 @@ The home screen is a single **Conversation**. Hold the mic, say what happened, a
 *"That rickshaw was 60, not 40"* or *"delete the last one"* creates a Correction card. You see exactly what changes before anything is touched.
 
 ### 👥 People and running balances (khata)
-Lend and borrow with friends and family. Saypurse keeps a running **Balance** per person, learns nicknames (*"Rafi bhai"*, *"রাফি"*), and can forgive a debt as a **Write-off**. Every Balance reads plainly as *"You will get"* or *"You will give"*. Long-press a person to delete them along with their khata. Share a clean **Statement** image of everything since you were last settled, straight to WhatsApp or Messenger.
+Lend and borrow with friends and family. Saypurse keeps a running **Balance** per person, learns nicknames (*"Rafi bhai"*, *"রাফি"*), and can forgive a debt as a **Write-off**. Every Balance reads plainly as *"Rafi has to pay you"* or *"You have to pay Rafi"*. Long-press a person to delete them along with their khata. Share a clean **Statement** image of everything since you were last settled, straight to WhatsApp or Messenger.
 
 ### 🏖️ Trips with friends
 Going somewhere as a group? Start a **Trip**, then just say who paid for what. Saypurse splits every expense equally (*"everyone except Tania"* works too), works out the **fewest payments to settle up**, and makes a **Trip Image** to share with the group. Your friends don't need the app. When you close the Trip, your share becomes an expense and anything still owed moves to your People.

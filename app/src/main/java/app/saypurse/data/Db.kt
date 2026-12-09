@@ -99,7 +99,7 @@ data class MessageRow(
     /** Agent: "draft", "follow_up", "reply", "error", "limit" (free Gemini requests used up). Owner: "text" or "voice". */
     val type: String,
     val state: String = "done",
-    /** JSON list of DraftEntry, for Drafts. */
+    /** JSON list of DraftEntry, for Drafts. For an "error" in state "retry": the id of the Owner message that failed. */
     val draftJson: String? = null,
     /** WAV file of a voice Utterance still waiting to be transcribed. */
     val audioPath: String? = null,
@@ -316,6 +316,9 @@ interface SaypurseDao {
 
     @Query("SELECT * FROM messages WHERE id = :id")
     suspend fun message(id: Long): MessageRow?
+
+    @Query("DELETE FROM messages WHERE id = :id")
+    suspend fun deleteMessage(id: Long): Int
 
     @Insert suspend fun insert(m: MessageRow): Long
     @Update suspend fun update(m: MessageRow)

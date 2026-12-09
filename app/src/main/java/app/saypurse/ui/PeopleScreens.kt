@@ -42,9 +42,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.saypurse.core.Direction
 import app.saypurse.core.LedgerLine
 import app.saypurse.core.describeBalance
+import app.saypurse.core.words
 import app.saypurse.data.PersonLedger
 import kotlin.math.abs
 
@@ -130,7 +130,7 @@ private fun DeletePersonDialog(pl: PersonLedger, onConfirm: () -> Unit, onDismis
     )
 }
 
-/** You will get / You will give / Net, across everyone. */
+/** To receive / To pay / Net, across everyone. */
 @Composable
 private fun Totals(people: List<PersonLedger>) {
     val c = Saypurse.colors
@@ -139,9 +139,9 @@ private fun Totals(people: List<PersonLedger>) {
     val net = owed - owe
     SaypurseCard(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().height(76.dp).padding(vertical = 14.dp)) {
-            Total("You will get", taka(owed), c.positive)
+            Total("To receive", taka(owed), c.positive)
             VerticalDivider(color = c.border)
-            Total("You will give", taka(owe), c.negative)
+            Total("To pay", taka(owe), c.negative)
             VerticalDivider(color = c.border)
             Total("Net", (if (net > 0) "+" else if (net < 0) "−" else "") + taka(abs(net)), c.text)
         }
@@ -162,11 +162,7 @@ private fun PersonRow(pl: PersonLedger, onClick: () -> Unit, onDelete: () -> Uni
     val haptics = LocalHapticFeedback.current
     var menu by remember { mutableStateOf(false) }
     val b = pl.ledger.balance
-    val state = when {
-        b > 0 -> "You will get"
-        b < 0 -> "You will give"
-        else -> "Settled"
-    }
+    val state = balanceWords(b)
     val last = pl.ledger.lines.lastOrNull()?.txn?.date?.let(::dayLabel)
     Box {
         SaypurseCard(
@@ -264,12 +260,6 @@ fun PersonScreen(
                     }
                 }
             }
-            item {
-                Text(
-                    "+ means you will get more from $name, − means less.",
-                    color = c.muted, fontSize = 12.sp, lineHeight = 18.sp,
-                )
-            }
             item { Spacer(Modifier.height(8.dp)) }
         }
         BottomAction {
@@ -331,7 +321,7 @@ private fun LedgerRow(l: LedgerLine, person: String) {
     val c = Saypurse.colors
     Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(directionWords(l.txn.direction, person), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(l.words(person), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 listOf(dayLabel(l.txn.date), l.txn.note).filter { it.isNotBlank() }.joinToString(" · "),
                 color = c.muted, fontSize = 13.sp,
@@ -339,15 +329,8 @@ private fun LedgerRow(l: LedgerLine, person: String) {
         }
         Spacer(Modifier.width(12.dp))
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val sign = if (l.txn.direction == Direction.GAVE) "+" else "−"
-            Text(
-                sign + taka(l.txn.amount), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                color = if (l.txn.direction == Direction.RECEIVED) c.positive else c.text,
-            )
-            Text(
-                "bal " + (if (l.balanceAfter < 0) "−" else "") + taka(abs(l.balanceAfter)),
-                color = c.muted, fontSize = 12.sp,
-            )
+            Text(taka(l.txn.amount), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+            Text(runningBalance(l.balanceAfter), color = c.muted, fontSize = 12.sp)
         }
     }
 }

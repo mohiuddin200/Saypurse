@@ -228,13 +228,26 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
         } catch (e: ApiException) {
             dao.update(owner.copy(state = "done"))
             val limit = settings.freeMode && e.isDailyLimit
-            dao.insert(MessageRow(fromOwner = false, text = explain(e), type = if (limit) "limit" else "error"))
+            // An error the Owner can retry remembers which Utterance it answers (its id, in draftJson).
+            dao.insert(
+                if (limit) MessageRow(fromOwner = false, text = explain(e), type = "limit")
+                else MessageRow(fromOwner = false, text = explain(e), type = "error", state = "retry", draftJson = owner.id.toString()),
+            )
             return true
         } catch (e: IllegalStateException) {
             dao.update(owner.copy(state = "done"))
             dao.insert(MessageRow(fromOwner = false, text = e.message ?: "Something went wrong.", type = "error"))
             return true
         }
+    }
+
+    /** Sends the Utterance behind a failed reply to the Agent again; the error bubble goes away. */
+    suspend fun retry(errorId: Long) {
+        val error = dao.message(errorId)?.takeIf { it.type == "error" && it.state == "retry" } ?: return
+        val owner = error.draftJson?.toLongOrNull()?.let { dao.message(it) } ?: return
+        if (dao.deleteMessage(errorId) != 1) return
+        dao.update(owner.copy(state = "pending"))
+        processPending()
     }
 
     private suspend fun saveReply(reply: AgentReply, utterance: String) {
@@ -736,6 +749,7 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
             else -> "Gemini's free daily limit for hearing your voice is used up. Type for now, " +
                 "or add a free Groq key in Settings as a backup for the mic."
         }
+        in 500..599 -> "The AI service is busy right now. Try again in a moment."
         else -> "The AI service said: ${e.message}"
     }
 }

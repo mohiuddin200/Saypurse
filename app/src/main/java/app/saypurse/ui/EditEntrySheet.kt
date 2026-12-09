@@ -100,7 +100,7 @@ fun EditEntrySheet(
             if (kind == Kind.PERSON) {
                 SaypurseField(person, { person = it }, label = "Person *")
                 PillSwitch(
-                    listOf(Direction.GAVE to "I gave", Direction.RECEIVED to "They gave", Direction.FORGAVE to "Forgive"),
+                    listOf(Direction.GAVE to "I gave", Direction.RECEIVED to "They gave me", Direction.FORGAVE to "Forgive"),
                     direction, { direction = it },
                 )
             } else {

@@ -31,12 +31,23 @@ fun headline(e: DraftEntry): String = when (e.kind) {
     }
 }
 
-/** How a Person Transaction reads on a khata or Statement, from the Owner's side. */
+/** How a Person Entry reads on a Draft, before its place on the khata is known: which way the money went. */
 fun directionWords(d: Direction, person: String): String = when (d) {
     Direction.GAVE -> "You gave"
-    Direction.RECEIVED -> "$person gave"
-    Direction.FORGAVE -> "Forgiven"
+    Direction.RECEIVED -> "$person gave you"
+    Direction.FORGAVE -> "You forgave"
 }
+
+/** A Balance without the name, for a row that already shows it: "Has to pay you", "You have to pay", "Settled". */
+fun balanceWords(balance: Long): String = when {
+    balance > 0 -> "Has to pay you"
+    balance < 0 -> "You have to pay"
+    else -> "Settled"
+}
+
+/** The Balance after a khata line, in words instead of a sign: "Has to pay you ৳500". */
+fun runningBalance(balance: Long): String =
+    if (balance == 0L) "Settled" else "${balanceWords(balance)} ${taka(kotlin.math.abs(balance))}"
 
 fun kindName(k: Kind): String = when (k) {
     Kind.EXPENSE -> "Expense"

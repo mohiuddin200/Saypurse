@@ -59,11 +59,25 @@ data class Ledger(
     }
 }
 
-/** Plain-words reading of a Balance, from the Owner's side. */
+/** Plain-words reading of a Balance, from the Owner's side: who has to pay whom. */
 fun describeBalance(balance: Long, person: String): String = when {
-    balance > 0 -> "You will get from $person"
-    balance < 0 -> "You will give to $person"
+    balance > 0 -> "$person has to pay you"
+    balance < 0 -> "You have to pay $person"
     else -> "All settled with $person"
+}
+
+/**
+ * What a line on a khata was, read from the Balance before it: giving money to someone the Owner had to pay is
+ * paying back, not lending, and money from someone who had to pay the Owner is them paying back, not a new loan.
+ * [you] is how the Owner is named: "You" in the app, their name on a Statement the Person reads too.
+ */
+fun LedgerLine.words(person: String, you: String = "You"): String {
+    val before = balanceAfter - txn.effect()
+    return when (txn.direction) {
+        Direction.GAVE -> if (before < 0) "$you paid back" else "$you lent"
+        Direction.RECEIVED -> if (before > 0) "$person paid back" else "$you borrowed"
+        Direction.FORGAVE -> "Forgiven"
+    }
 }
 
 /** Edit distance, for suggesting which known Person an unknown name might be. */

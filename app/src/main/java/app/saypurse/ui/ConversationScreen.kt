@@ -105,6 +105,7 @@ import app.saypurse.core.TripExpense
 import app.saypurse.core.TripItem
 import app.saypurse.core.TripStart
 import app.saypurse.core.closePeople
+import app.saypurse.core.describeBalance
 import app.saypurse.core.similarPeople
 import app.saypurse.data.MessageRow
 import app.saypurse.data.TripView
@@ -134,6 +135,8 @@ class ConversationState(
     /** Saved Person names and Aliases, lowercased. */
     val knownNames: Set<String>,
     val peopleNames: List<String>,
+    /** Each saved Person's Balance now, by lowercased name, so a Draft can say where saving it leaves them. */
+    val balances: Map<String, Long> = emptyMap(),
     /** Trips still open, and the one new spending goes to. */
     val openTrips: List<TripView>,
     val activeTripId: Long?,
@@ -148,6 +151,8 @@ class ConversationActions(
     val toggleMute: () -> Unit,
     val approve: (Long) -> Unit,
     val discard: (Long) -> Unit,
+    /** Sends the Utterance behind a failed reply again. */
+    val retry: (Long) -> Unit,
     val editDraft: (Long, List<DraftEntry>) -> Unit,
     val openSettings: () -> Unit,
     /** Changes a Person's name on every Entry of an open Draft that names them. */
@@ -255,6 +260,7 @@ fun ConversationScreen(s: ConversationState, a: ConversationActions) {
                                 m.type == "answer" -> s.answerOf(m)?.let { AnswerCard(it) } ?: AgentBubble(m)
                                 m.type == "correction" -> CorrectionCard(m, s.changesOf(m), s.loadTargets, a)
                                 m.type == "limit" -> LimitCard(m, a.openSettings)
+                                m.type == "error" && m.state == "retry" -> AgentBubble(m, onRetry = { a.retry(m.id) }.takeIf { !s.busy })
                                 else -> AgentBubble(m)
                             }
                         }
@@ -739,7 +745,7 @@ private fun OwnerBubble(m: MessageRow) {
 }
 
 @Composable
-private fun AgentBubble(m: MessageRow) {
+private fun AgentBubble(m: MessageRow, onRetry: (() -> Unit)? = null) {
     val c = Saypurse.colors
     val error = m.type == "error"
     Surface(
@@ -749,7 +755,12 @@ private fun AgentBubble(m: MessageRow) {
         shape = RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp),
         modifier = Modifier.widthIn(max = 300.dp),
     ) {
-        Text(m.text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), fontSize = 15.sp, lineHeight = 21.sp)
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(m.text, fontSize = 15.sp, lineHeight = 21.sp)
+            if (m.type == "error" && m.state == "retry") {
+                SecondaryButton("Retry", { onRetry?.invoke() }, enabled = onRetry != null, height = 40.dp, borderColor = c.text.copy(alpha = 0.25f))
+            }
+        }
     }
 }
 
@@ -850,6 +861,18 @@ private fun DraftCard(
                                 m.state == "approved" -> Modifier.clickable { a.openPerson(name) }
                                 else -> Modifier
                             },
+                        )
+                    }
+                    // What saving this does to their khata, so "you gave" and "has to pay you" read as one thing.
+                    if (open) {
+                        val after = (s.balances[name.lowercase().trim()] ?: 0L) + indexes.sumOf { i ->
+                            val e = entries[i]
+                            if (e.direction == Direction.GAVE) e.amount else -e.amount
+                        }
+                        Text(
+                            "After this: " + if (after == 0L) "all settled with $name" else "${describeBalance(after, name)} ${taka(kotlin.math.abs(after))}",
+                            color = c.muted, fontSize = 13.sp,
+                            modifier = Modifier.padding(start = 52.dp, bottom = 8.dp),
                         )
                     }
                 }

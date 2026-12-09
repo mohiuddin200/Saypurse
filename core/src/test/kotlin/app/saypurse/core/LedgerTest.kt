@@ -60,7 +60,22 @@ class LedgerTest {
     fun `the Owner owing someone is a negative balance`() {
         val l = Ledger.of(listOf(t(2000, Direction.RECEIVED, "2026-11-01")))
         assertEquals(-2000, l.balance)
-        assertEquals("You will give to Tanvir", describeBalance(l.balance, "Tanvir"))
+        assertEquals("You have to pay Tanvir", describeBalance(l.balance, "Tanvir"))
+    }
+
+    @Test
+    fun `a balance names who has to pay`() {
+        assertEquals("Rafi has to pay you", describeBalance(500, "Rafi"))
+        assertEquals("All settled with Rafi", describeBalance(0, "Rafi"))
+    }
+
+    @Test
+    fun `a line is a loan or a repayment depending on the balance before it`() {
+        val lent = Ledger.of(listOf(t(500, Direction.GAVE, "2026-11-01"), t(200, Direction.RECEIVED, "2026-11-02"), t(50, Direction.FORGAVE, "2026-11-03")))
+        assertEquals(listOf("You lent", "Rafi paid back", "Forgiven"), lent.lines.map { it.words("Rafi") })
+        val borrowed = Ledger.of(listOf(t(500, Direction.RECEIVED, "2026-11-01"), t(200, Direction.GAVE, "2026-11-02")))
+        assertEquals(listOf("You borrowed", "You paid back"), borrowed.lines.map { it.words("Rafi") })
+        assertEquals(listOf("Mohi borrowed", "Mohi paid back"), borrowed.lines.map { it.words("Rafi", "Mohi") })
     }
 
     @Test
