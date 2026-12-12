@@ -100,6 +100,28 @@ data class Query(
 @Serializable
 data class Change(val id: Long, val after: DraftEntry? = null)
 
+/**
+ * One part of a Correction to a saved Trip Expense or Trip Payment [id]. The Agent sends only what the Owner
+ * changed ([delete], or any of [amount], [date], [note], [paidBy], [split], [except]); the app fills in [after],
+ * the whole item as it will be (null when deleted), so nothing the Owner didn't mention can change.
+ */
+@Serializable
+data class TripChange(
+    val id: Long,
+    val delete: Boolean = false,
+    val amount: Long? = null,
+    val date: String? = null,
+    val note: String? = null,
+    @SerialName("paid_by") val paidBy: String? = null,
+    val split: List<String> = emptyList(),
+    val except: List<String> = emptyList(),
+    /** Set by the app, never the Agent. */
+    val after: TripItem? = null,
+)
+
+/** A saved Trip Expense or Trip Payment of an open Trip, as the Agent sees it for Corrections. */
+data class SavedTripExpense(val trip: String, val expense: TripExpense)
+
 /** A saved Entry, as the Agent sees it when the Owner asks to correct something. */
 @Serializable
 data class SavedEntry(val id: Long, val entry: DraftEntry)
@@ -129,6 +151,8 @@ data class AgentReply(
     val trip: TripStart? = null,
     /** Trip Expenses and Trip Payments; a Draft may hold these, [entries], or both. */
     @SerialName("trip_expenses") val tripExpenses: List<TripItem> = emptyList(),
+    /** Corrections to saved Trip Expenses; part of a Correction, alongside or instead of [changes]. */
+    @SerialName("trip_changes") val tripChanges: List<TripChange> = emptyList(),
 )
 
 /** One earlier turn of the Conversation, given to the Agent as context. */
@@ -152,6 +176,12 @@ data class AgentContext(
     val trips: List<TripInfo> = emptyList(),
     /** The Trip new spending goes to, or null when the Owner is just keeping their own. */
     val activeTrip: String? = null,
+    /** Trip Expenses waiting for approval, if any, so a spoken fix replaces them instead of adding more. */
+    val openTripDraft: List<TripItem>? = null,
+    /** A Trip waiting to be started, if any. */
+    val openTripStart: TripStart? = null,
+    /** What is already saved on the open Trips, newest first, so Corrections can point at it. */
+    val savedTripExpenses: List<SavedTripExpense> = emptyList(),
 )
 
 val STARTER_CATEGORIES = listOf(

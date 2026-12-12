@@ -201,9 +201,20 @@ interface SaypurseDao {
 
     /** Creates a confirmed Trip and marks its card approved. Returns the new Trip's id. */
     @Transaction
-    suspend fun startTrip(message: MessageRow, trip: TripRow): Long? {
+    suspend fun startTrip(message: MessageRow, trip: TripRow, expenses: (tripId: Long) -> List<TripExpenseRow> = { emptyList() }): Long? {
         if (moveState(message.id, "open", "approved") == 0) return null
-        return insertTrip(trip)
+        val id = insertTrip(trip)
+        // What the Owner said was already spent goes in with the Trip, or not at all.
+        insertTripExpenses(expenses(id))
+        return id
+    }
+
+    /** Applies an approved Correction to saved Trip Expenses. A second tap finds it already approved. */
+    @Transaction
+    suspend fun applyTripCorrection(message: MessageRow, updates: List<TripExpenseRow>, deletes: List<Long>) {
+        if (moveState(message.id, "open", "approved") == 0) return
+        updateTripExpenses(updates)
+        deletes.forEach { deleteTripExpense(it) }
     }
 
     /**
@@ -323,8 +334,8 @@ interface SaypurseDao {
     @Insert suspend fun insert(m: MessageRow): Long
     @Update suspend fun update(m: MessageRow)
 
-    @Query("UPDATE messages SET state = 'replaced' WHERE type IN ('draft', 'trip_draft') AND state = 'open' AND id != :keep")
-    suspend fun replaceOpenDrafts(keep: Long)
+    @Query("UPDATE messages SET state = 'replaced' WHERE type IN (:types) AND state = 'open'")
+    suspend fun replaceOpen(types: List<String>)
 
     @Query("SELECT * FROM labels WHERE kind = :kind ORDER BY position, name")
     fun labels(kind: String): Flow<List<LabelRow>>

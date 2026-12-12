@@ -101,6 +101,7 @@ import app.saypurse.core.DraftEntry
 import app.saypurse.core.Kind
 import app.saypurse.core.ME
 import app.saypurse.core.SavedEntry
+import app.saypurse.core.TripChange
 import app.saypurse.core.TripExpense
 import app.saypurse.core.TripItem
 import app.saypurse.core.TripStart
@@ -130,6 +131,9 @@ class ConversationState(
     val changesOf: (MessageRow) -> List<Change>,
     val tripItemsOf: (MessageRow) -> List<TripItem>,
     val tripStartOf: (MessageRow) -> TripStart?,
+    val tripChangesOf: (MessageRow) -> List<TripChange>,
+    /** The saved Trip Expenses a Correction points at, as they are now. */
+    val loadTripTargets: suspend (List<TripChange>) -> Map<Long, TripItem>,
     /** The saved Entries a Correction points at, as they are now. */
     val loadTargets: suspend (List<Change>) -> Map<Long, SavedEntry>,
     /** Saved Person names and Aliases, lowercased. */
@@ -159,6 +163,7 @@ class ConversationActions(
     val renamePerson: (messageId: Long, from: String, to: String) -> Unit,
     val confirmAction: (Long) -> Unit,
     val approveCorrection: (Long) -> Unit,
+    val approveTripCorrection: (Long) -> Unit,
     val openPerson: (String) -> Unit,
     val sendReviewed: (Long, String) -> Unit,
     val discardReview: (Long) -> Unit,
@@ -259,6 +264,7 @@ fun ConversationScreen(s: ConversationState, a: ConversationActions) {
                                 m.type == "action" -> ActionCard(m, s.actionOf(m), a)
                                 m.type == "answer" -> s.answerOf(m)?.let { AnswerCard(it) } ?: AgentBubble(m)
                                 m.type == "correction" -> CorrectionCard(m, s.changesOf(m), s.loadTargets, a)
+                                m.type == "trip_correction" -> TripCorrectionCard(m, s.tripChangesOf(m), s.loadTripTargets, a)
                                 m.type == "limit" -> LimitCard(m, a.openSettings)
                                 m.type == "error" && m.state == "retry" -> AgentBubble(m, onRetry = { a.retry(m.id) }.takeIf { !s.busy })
                                 else -> AgentBubble(m)
@@ -611,7 +617,11 @@ private fun TripStartCard(m: MessageRow, t: TripStart, a: ConversationActions) {
                 Tile(Tone.ACCENT, size = 40.dp, icon = Icons.Outlined.Luggage)
                 Column(Modifier.weight(1f)) {
                     Text("New trip: ${t.name}", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                    Text("${t.members.size + 1} people · equal splits", color = c.muted, fontSize = 13.sp)
+                    val spent = t.expenses.filter { it.to == null }.sumOf { it.amount }
+                    Text(
+                        "${t.members.size + 1} people · " + if (spent > 0) "${taka(spent)} spent so far" else "equal splits",
+                        color = c.muted, fontSize = 13.sp,
+                    )
                 }
             }
             FlowRow(
@@ -625,13 +635,20 @@ private fun TripStartCard(m: MessageRow, t: TripStart, a: ConversationActions) {
                     )
                 }
             }
+            // What the Owner said was already spent: saved with the Trip when it starts.
+            t.expenses.forEachIndexed { i, x ->
+                if (i == 0) Spacer(Modifier.size(8.dp))
+                HorizontalDivider(color = c.border)
+                TripItemLine(x, crossed = m.state == "discarded" || m.state == "replaced", modifier = Modifier)
+            }
             when (m.state) {
                 "open" -> CardActions(
                     hint = "Tap to fix a name", onDiscard = { a.discard(m.id) },
                     saveLabel = "Start trip", onSave = { a.confirmTripStart(m.id) },
                 )
+                "replaced" -> StatusLine("Replaced by your correction")
                 "approved" -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    StatusLine("Trip started ✓", good = true)
+                    StatusLine(if (t.expenses.isEmpty()) "Trip started ✓" else "Trip started, ${t.expenses.size} saved ✓", good = true)
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = { a.openTrip(t.name) }) { Text("Open", color = c.accentText, fontWeight = FontWeight.SemiBold) }
                 }
@@ -1062,6 +1079,52 @@ private fun CorrectionCard(
             }
             when (m.state) {
                 "open" -> CardActions(hint = null, onDiscard = { a.discard(m.id) }, onSave = { a.approveCorrection(m.id) })
+                "approved" -> StatusLine("Corrected ✓", good = true)
+                else -> StatusLine("Discarded")
+            }
+        }
+    }
+}
+
+/** A Correction to saved Trip Expenses: what each one is now, what it becomes, then Save or Discard. */
+@Composable
+private fun TripCorrectionCard(
+    m: MessageRow,
+    changes: List<TripChange>,
+    loadTargets: suspend (List<TripChange>) -> Map<Long, TripItem>,
+    a: ConversationActions,
+) {
+    val c = Saypurse.colors
+    val targets by produceState<Map<Long, TripItem>?>(null, m.id, m.state) { value = loadTargets(changes) }
+    val open = m.state == "open"
+    SaypurseCard(Modifier.fillMaxWidth(), highlight = open, shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(14.dp)) {
+            if (m.text.isNotBlank()) {
+                Text(m.text, color = c.muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
+            }
+            changes.forEachIndexed { i, ch ->
+                if (i > 0) HorizontalDivider(Modifier.padding(vertical = 4.dp), color = c.border)
+                // Once approved the saved one already shows the new values, so only "Becomes" is left to show.
+                val before = targets?.get(ch.id)?.takeIf { open || ch.after == null }
+                when {
+                    targets != null && before == null && open ->
+                        Text("That trip expense no longer exists.", color = c.muted, fontSize = 13.sp)
+                    ch.after == null -> {
+                        Text("DELETE", color = c.negative, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.9.sp)
+                        before?.let { TripItemLine(it, crossed = true, modifier = Modifier) }
+                    }
+                    else -> {
+                        before?.let {
+                            FieldLabel("Was", Modifier.padding(top = 4.dp))
+                            TripItemLine(it, crossed = true, modifier = Modifier)
+                        }
+                        FieldLabel("Becomes", Modifier.padding(top = 4.dp))
+                        TripItemLine(ch.after!!, crossed = false, modifier = Modifier)
+                    }
+                }
+            }
+            when (m.state) {
+                "open" -> CardActions(hint = null, onDiscard = { a.discard(m.id) }, onSave = { a.approveTripCorrection(m.id) })
                 "approved" -> StatusLine("Corrected ✓", good = true)
                 else -> StatusLine("Discarded")
             }

@@ -6,6 +6,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -40,6 +41,14 @@ data class ExpectedChange(
     val label: String? = null,
 )
 
+/** An expected Trip Expense: [paidBy] is a Member's name, or "You" for the Owner. */
+@Serializable
+data class ExpectedTripExpense(val amount: Long, @SerialName("paid_by") val paidBy: String = ME)
+
+/** An expected Correction to the saved Trip Expense [id]. */
+@Serializable
+data class ExpectedTripChange(val id: Long, val delete: Boolean = false, val amount: Long? = null, @SerialName("paid_by") val paidBy: String? = null)
+
 @Serializable
 data class GoldenCase(
     val id: Int,
@@ -54,6 +63,21 @@ data class GoldenCase(
     val aliases: Map<String, List<String>> = emptyMap(),
     val query: Query? = null,
     val changes: List<ExpectedChange> = emptyList(),
+    /** True: the Sajek Trip ([GOLDEN_TRIP]) is open and active, with [GOLDEN_TRIP_SAVED] on it. */
+    @SerialName("on_trip") val onTrip: Boolean = false,
+    @SerialName("open_trip") val openTrip: List<TripItem>? = null,
+    /** Trip Expenses expected in the Draft, or on the Trip being started. */
+    @SerialName("trip_spent") val tripSpent: List<ExpectedTripExpense>? = null,
+    @SerialName("trip_changes") val tripChanges: List<ExpectedTripChange> = emptyList(),
+)
+
+val GOLDEN_TRIP = TripInfo("Sajek", listOf("Rafi", "Tanvir"))
+private val everyone = listOf(ME, "Rafi", "Tanvir")
+val GOLDEN_TRIP_SAVED = listOf(
+    SavedTripExpense("Sajek", TripExpense(9, 1400, "2026-11-30", "Boat ride", ME, everyone)),
+    SavedTripExpense("Sajek", TripExpense(8, 2400, "2026-11-29", "Dinner", ME, everyone)),
+    SavedTripExpense("Sajek", TripExpense(7, 12000, "2026-11-29", "Hotel", "Tanvir", everyone)),
+    SavedTripExpense("Sajek", TripExpense(6, 3000, "2026-11-28", "Bus tickets", ME, everyone)),
 )
 
 /** What every case has already saved, newest first. Today is Monday 30 Nov; this week began Saturday 28 Nov. */
@@ -112,6 +136,23 @@ fun check(case: GoldenCase, got: AgentReply): List<String> {
         (got2.keys - case.changes.map { it.id }.toSet()).forEach { problems += "extra change #$it" }
     }
     if (case.replaces && !got.replacesOpenDraft) problems += "did not replace the open Draft"
+    case.tripSpent?.let { want ->
+        val spent = (got.trip?.expenses.orEmpty() + got.tripExpenses).map { ExpectedTripExpense(it.amount, it.paidBy ?: ME) }
+        if (spent.sortedBy { it.amount } != want.sortedBy { it.amount }) problems += "trip spending $spent (wanted $want)"
+    }
+    if (case.tripChanges.isNotEmpty() || got.tripChanges.isNotEmpty()) {
+        val got3 = got.tripChanges.associateBy { it.id }
+        for (w in case.tripChanges) {
+            val a = got3[w.id]?.after
+            when {
+                w.id !in got3 -> problems += "no trip change for ${w.id}"
+                w.delete != (a == null) -> problems += "trip ${w.id}: delete=${a == null} (wanted ${w.delete})"
+                a != null && w.amount != null && a.amount != w.amount -> problems += "trip ${w.id} amount ${a.amount} (wanted ${w.amount})"
+                a != null && w.paidBy != null && a.paidBy != w.paidBy -> problems += "trip ${w.id} paid by ${a.paidBy} (wanted ${w.paidBy})"
+            }
+        }
+        (got3.keys - case.tripChanges.map { it.id }.toSet()).forEach { problems += "extra trip change $it" }
+    }
     case.action?.let { want ->
         val a = got.action
         if (a == null || a.op != want.op || !a.person.equals(want.person, true) ||
@@ -163,6 +204,10 @@ fun main(args: Array<String>) {
                         aliases = case.aliases,
                         savedEntries = GOLDEN_SAVED,
                         recentTurns = case.turns.map { Turn(it.owner, it.text) }, openDraft = case.open,
+                        trips = if (case.onTrip) listOf(GOLDEN_TRIP) else emptyList(),
+                        activeTrip = GOLDEN_TRIP.name.takeIf { case.onTrip },
+                        openTripDraft = case.openTrip,
+                        savedTripExpenses = if (case.onTrip) GOLDEN_TRIP_SAVED else emptyList(),
                     )
                     val got = runCatching { agent.handle(case.say, ctx) }
                     if (gemini) Thread.sleep(4_500)
@@ -180,7 +225,7 @@ fun main(args: Array<String>) {
         } else {
             println("✗ %2d  %s".format(case.id, case.say))
             got.getOrNull()?.let { r ->
-                println("      got ${r.type}: ${r.message} ${r.action ?: ""}${r.query ?: ""}${r.changes.ifEmpty { "" }}")
+                println("      got ${r.type}: ${r.message} ${r.action ?: ""}${r.query ?: ""}${r.changes.ifEmpty { "" }}${r.trip ?: ""}${r.tripExpenses.ifEmpty { "" }}${r.tripChanges.ifEmpty { "" }}")
                 r.entries.forEach { println("        ${it.kind} ${it.amount} ${it.label ?: ""}${it.person ?: ""} ${it.direction ?: ""} ${it.date}") }
             }
             problems.forEach { println("      - $it") }

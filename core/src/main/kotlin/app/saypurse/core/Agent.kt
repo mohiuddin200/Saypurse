@@ -144,7 +144,10 @@ fun parseReply(content: String, ctx: AgentContext): AgentReply {
     val parsed = runCatching { json.decodeFromString(AgentReply.serializer(), withoutStrayTrip(content)) }
         .getOrElse { return AgentReply(ReplyType.REPLY, "Sorry, I didn't get that. Could you say it again?") }
     // The model sometimes fills "changes" but labels the reply "reply"; the changes are what it meant.
-    val typed = if (parsed.type == ReplyType.REPLY && parsed.changes.isNotEmpty()) parsed.copy(type = ReplyType.CORRECTION) else parsed
+    // Trip changes labelled "draft" with nothing to draft are a Correction too: never a new Trip Expense.
+    val mislabelled = (parsed.type == ReplyType.REPLY && (parsed.changes.isNotEmpty() || parsed.tripChanges.isNotEmpty())) ||
+        (parsed.type == ReplyType.DRAFT && parsed.tripChanges.isNotEmpty() && parsed.entries.isEmpty() && parsed.tripExpenses.isEmpty())
+    val typed = if (mislabelled) parsed.copy(type = ReplyType.CORRECTION) else parsed
     val reply = resolveNames(typed, ctx)
     return when (reply.type) {
         ReplyType.ACTION -> {
@@ -165,9 +168,10 @@ fun parseReply(content: String, ctx: AgentContext): AgentReply {
                 if (c.id !in saved) return@mapNotNull null
                 if (c.after == null) c else fixEntry(c.after, ctx)?.let { c.copy(after = it) }
             }.distinctBy { it.id }
-            if (changes.isEmpty()) {
+            val tripChanges = reply.tripChanges.mapNotNull { fixTripChange(it, ctx) }.distinctBy { it.id }
+            if (changes.isEmpty() && tripChanges.isEmpty()) {
                 AgentReply(ReplyType.REPLY, "I couldn't find that entry. Which one do you mean? Saying the date or amount helps.")
-            } else only(reply, changes = changes)
+            } else only(reply, changes = changes, tripChanges = tripChanges)
         }
         ReplyType.DRAFT -> {
             val fixed = reply.entries.mapNotNull { fixEntry(it, ctx) }
@@ -181,8 +185,17 @@ fun parseReply(content: String, ctx: AgentContext): AgentReply {
                 else -> only(reply, entries = fixed, tripExpenses = trip).copy(replacesOpenDraft = reply.replacesOpenDraft)
             }
         }
-        ReplyType.TRIP_START -> fixTripStart(reply.trip, ctx.ownerName)?.let { only(reply, trip = it) }
-            ?: AgentReply(ReplyType.FOLLOW_UP, "What's the trip called, and who's coming?")
+        ReplyType.TRIP_START -> {
+            val t = fixTripStart(reply.trip, ctx.ownerName)
+                ?: return AgentReply(ReplyType.FOLLOW_UP, "What's the trip called, and who's coming?")
+            // What was spent, said in the same breath, is placed on the Trip as if it had already started.
+            val there = ctx.copy(trips = ctx.trips.filter { !it.name.equals(t.name, true) } + TripInfo(t.name, t.members), activeTrip = t.name)
+            val spent = reply.tripExpenses.map { fixTripItem(it.copy(trip = null), there) }
+            if (spent.any { it == null }) {
+                // Never save half of what was said: the Trip can start, the spending is asked for again.
+                only(reply, trip = t).copy(message = "I've set up ${t.name}, but I couldn't work out who paid what. Start the trip, then tell me the spending again.")
+            } else only(reply, trip = t.copy(expenses = spent.filterNotNull())).copy(replacesOpenDraft = reply.replacesOpenDraft)
+        }
         ReplyType.FOLLOW_UP, ReplyType.REPLY -> only(reply)
     }
 }
@@ -196,7 +209,34 @@ private fun only(
     changes: List<Change> = emptyList(),
     trip: TripStart? = null,
     tripExpenses: List<TripItem> = emptyList(),
-) = AgentReply(r.type, r.message, entries, false, action, query, changes, trip, tripExpenses)
+    tripChanges: List<TripChange> = emptyList(),
+) = AgentReply(r.type, r.message, entries, false, action, query, changes, trip, tripExpenses, tripChanges)
+
+/**
+ * Works out what a saved Trip Expense becomes: the saved one, with only what the Agent sent changed.
+ * Null when it points at nothing saved, names someone not on the Trip, or changes nothing.
+ */
+fun fixTripChange(c: TripChange, ctx: AgentContext): TripChange? {
+    val saved = ctx.savedTripExpenses.firstOrNull { it.expense.id == c.id } ?: return null
+    if (c.delete) return TripChange(c.id, delete = true)
+    val old = saved.expense
+    val members = listOf(ME) + (ctx.trips.firstOrNull { it.name == saved.trip }?.members ?: return null)
+    val payer = if (c.paidBy.isNullOrBlank()) old.payer else matchMember(c.paidBy, members, ctx.ownerName) ?: return null
+    val date = c.date?.let { d -> runCatching { LocalDate.parse(d) }.getOrNull() }
+        ?.let { if (it.isAfter(ctx.today)) ctx.today else it }?.toString() ?: old.date
+    val split = if (old.payment) old.split else {
+        val chosen = if (c.split.isEmpty()) old.split else c.split.map { matchMember(it, members, ctx.ownerName) ?: return null }
+        val out = c.except.mapNotNull { matchMember(it, members, ctx.ownerName) }.toSet()
+        members.filter { it in chosen && it !in out }
+    }
+    if (split.isEmpty() || (old.payment && split.first() == payer)) return null
+    val after = TripItem(
+        saved.trip, c.amount?.takeIf { it > 0 } ?: old.amount, date, c.note?.trim()?.takeIf { it.isNotEmpty() } ?: old.note,
+        payer, split, emptyList(), if (old.payment) split.first() else null,
+    )
+    val same = after.amount == old.amount && after.date == old.date && after.note == old.note && payer == old.payer && split == old.split
+    return if (same) null else TripChange(c.id, after = after)
+}
 
 /**
  * Repairs one proposed Trip Expense or Trip Payment against the open Trips: the Trip (named, or the active one),
@@ -295,6 +335,15 @@ private fun savedList(ctx: AgentContext): String =
         "#$id ${e.date} $what ${e.amount}" + if (e.note.isNotBlank()) " \"${e.note}\"" else ""
     }.ifBlank { "(none)" }
 
+private fun who(n: String) = if (n == ME) "the Owner" else n
+
+private fun savedTripList(ctx: AgentContext): String =
+    ctx.savedTripExpenses.take(80).joinToString("\n") { (trip, x) ->
+        val what = if (x.payment) "payment ${who(x.payer)} gave ${who(x.split.first())}"
+        else "paid by ${who(x.payer)}, for ${x.split.joinToString { who(it) }}"
+        "id ${x.id}: $trip ${x.date} \"${x.note}\" ${x.amount} $what"
+    }.ifBlank { "(none)" }
+
 private fun knownPeople(ctx: AgentContext): String =
     ctx.people.joinToString { p ->
         val also = ctx.aliases[p].orEmpty()
@@ -307,6 +356,8 @@ fun systemPrompt(ctx: AgentContext): String {
         (if (it.fromOwner) "Owner: " else "Saypurse: ") + it.text
     }.ifBlank { "(none)" }
     val open = ctx.openDraft?.let { json.encodeToString(kotlinx.serialization.builtins.ListSerializer(DraftEntry.serializer()), it) } ?: "(none)"
+    val openTrip = ctx.openTripDraft?.let { json.encodeToString(kotlinx.serialization.builtins.ListSerializer(TripItem.serializer()), it) } ?: "(none)"
+    val openStart = ctx.openTripStart?.let { json.encodeToString(TripStart.serializer(), it) } ?: "(none)"
     return """
 You are Saypurse, a money-keeping agent for one person in Bangladesh (the Owner${if (ctx.ownerName.isNotBlank()) ", ${ctx.ownerName}" else ""}).
 The Owner tells you, in Bangla, English or a mix (often Banglish in Latin letters), what happened with their money.
@@ -417,6 +468,10 @@ Today is $weekday, ${ctx.today}. Timezone Asia/Dhaka.
     - "start a trip to Cox's Bazar with Rahim, Karim and Sumi", "Sajek trip shuru korlam Rafi ar Tanvir er sathe"
       -> type "trip_start", "trip": {"name": "Cox's Bazar", "members": ["Rahim", "Karim", "Sumi"]}.
       Never list the Owner as a member. Write names in English letters, capitalised.
+      When the same Utterance also says what was already spent ("...I paid 3000 for the bus, Rahim paid 1500 for
+      food, Karim didn't pay anything"), the type is still "trip_start" and every amount said goes in
+      "trip_expenses" (described below, "trip": null) so the money is saved with the Trip. Someone who paid
+      nothing gets no line. Never drop an amount the Owner said.
     - While a Trip is active, spending the Owner describes is a Trip expense in "trip_expenses", NOT in "entries",
       unless the Owner says it is only theirs ("just for me", "personal", "amar nijer", "only mine"). Income and
       money with someone not on the Trip stay normal "entries". One Utterance may give both.
@@ -433,6 +488,18 @@ Today is $weekday, ${ctx.today}. Timezone Asia/Dhaka.
       -> {"op": "use_trip", "person": "none"}. "show the trip", "who owes what on the trip"
       -> {"op": "show_trip", "person": the Trip's name}.
     - Never turn Trip shares into "person" entries: the app settles Trips itself.
+    - Fixing what is still waiting: when the Owner corrects the Open Trip Draft ("no, the bus was 2500", "Rahim paid
+      that, not me"), return type "draft" with ALL of its "trip_expenses" as they should now be and
+      "replaces_open_draft": true. When they correct the Open Trip start (a name, who is coming, an amount),
+      return the whole "trip_start" again with its "trip_expenses" and "replaces_open_draft": true.
+      A changed amount REPLACES the old one: never add the two together, never add a second line for it.
+    - Fixing what is SAVED on a Trip ("the hotel was 10000 not 12000", "Rahim paid the dinner, not me", "delete
+      the boat ride", "change my bus fare to 2500") is type "correction" with
+      "trip_changes": [{"id": <id from Saved Trip expenses>, then ONLY what changes: "amount", "date", "note",
+      "paid_by", "split", "except"}] or {"id": <id>, "delete": true}. The new amount is the amount it becomes,
+      not a difference. Never put such a fix in "trip_expenses": that would add the money a second time.
+      If no saved line matches what they describe, reply type "follow_up" asking which one.
+      New spending ("another 500 for snacks", "we also paid 300 for parking") is a new Trip expense, not a fix.
 17. "message": one short friendly line in the Owner's language (Bangla script if they spoke Bangla,
     English if they spoke English) summarising what you understood or asking your question.
     Never write "owe", "owes", "owed", "you will get" or "you will give" in English:
@@ -444,8 +511,17 @@ $turns
 ## Open Draft (waiting for approval)
 $open
 
+## Open Trip Draft (waiting for approval)
+$openTrip
+
+## Open Trip start (waiting to be started)
+$openStart
+
 ## Recently saved Entries (newest first)
 ${savedList(ctx)}
+
+## Saved Trip expenses (open Trips, newest first)
+${savedTripList(ctx)}
 
 ## Output
 Reply with JSON only:
@@ -459,7 +535,8 @@ Reply with JSON only:
  "query": null,
  "changes": [],
  "trip": null,
- "trip_expenses": []}
+ "trip_expenses": [],
+ "trip_changes": []}
 """.trimIndent()
 }
 

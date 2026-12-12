@@ -71,3 +71,13 @@
 {"id": 71, "say": "lunch 250, rickshaw 40, then CNG 120, coffee 180", "type": "draft", "entries": [{"kind": "expense", "amount": 430, "label": "Food"}, {"kind": "expense", "amount": 160, "label": "Transport"}]}
 {"id": 72, "say": "Rafir kache 300 taka pabo", "type": "draft", "entries": [{"kind": "person", "amount": 300, "person": "Rafi", "direction": "gave"}]}
 {"id": 73, "say": "I owe Tanvir 500", "type": "draft", "entries": [{"kind": "person", "amount": 500, "person": "Tanvir", "direction": "received"}]}
+{"id": 74, "say": "Start a trip to Bandarban with Mehedi and Saiful. I paid 3000 for the bus, Mehedi paid 1500 for food, Saiful didn't pay anything", "type": "trip_start", "trip_spent": [{"amount": 3000}, {"amount": 1500, "paid_by": "Mehedi"}]}
+{"id": 75, "say": "Sylhet trip shuru korlam Rafi ar Tanvir er sathe, ami hotel e 2000 disi, Rafi khabar e 800 dise", "type": "trip_start", "trip_spent": [{"amount": 2000}, {"amount": 800, "paid_by": "Rafi"}]}
+{"id": 76, "say": "start a trip to Kuakata with Mehedi and Saiful", "type": "trip_start", "trip_spent": []}
+{"id": 77, "say": "the hotel was 10000 not 12000", "type": "correction", "on_trip": true, "trip_spent": [], "trip_changes": [{"id": 7, "amount": 10000}]}
+{"id": 78, "say": "delete the boat ride", "type": "correction", "on_trip": true, "trip_spent": [], "trip_changes": [{"id": 9, "delete": true}]}
+{"id": 79, "say": "Rafi paid the dinner, not me", "type": "correction", "on_trip": true, "trip_spent": [], "trip_changes": [{"id": 8, "paid_by": "Rafi"}]}
+{"id": 80, "say": "bus er vara 3000 na, 2500 hobe", "type": "correction", "on_trip": true, "trip_spent": [], "trip_changes": [{"id": 6, "amount": 2500}]}
+{"id": 81, "say": "no, it was 2500", "type": "draft", "on_trip": true, "replaces": true, "open_trip": [{"trip": "Sajek", "amount": 3000, "date": "2026-11-30", "note": "Bus", "paid_by": "You", "split": ["You", "Rafi", "Tanvir"]}], "turns": [{"owner": true, "text": "bus 3000"}, {"owner": false, "text": "Bus 3000 on Sajek?"}], "trip_spent": [{"amount": 2500}]}
+{"id": 82, "say": "another 500 for snacks", "type": "draft", "on_trip": true, "trip_spent": [{"amount": 500}]}
+{"id": 83, "say": "Tanvir paid 900 for the jeep", "type": "draft", "on_trip": true, "trip_spent": [{"amount": 900, "paid_by": "Tanvir"}]}

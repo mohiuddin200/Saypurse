@@ -159,4 +159,84 @@ class TripTest {
         assertEquals(ReplyType.DRAFT, r.type)
         assertEquals(3500, r.tripExpenses.single().amount)
     }
+
+    @Test
+    fun `spending said while starting a trip is kept on the new trip`() {
+        val r = parseReply(
+            """{"type":"trip_start","trip":{"name":"Sajek","members":["Rafi","Tanvir"]},"trip_expenses":[
+               {"amount":3000,"note":"Bus"},{"trip":"Sajek","amount":1500,"note":"Food","paid_by":"rafi"}]}""", ctx,
+        )
+        assertEquals(ReplyType.TRIP_START, r.type)
+        val (bus, food) = r.trip!!.expenses
+        assertEquals("Sajek", bus.trip)
+        assertEquals(ME, bus.paidBy)
+        assertEquals(listOf(ME, "Rafi", "Tanvir"), bus.split)
+        assertEquals("Rafi", food.paidBy)
+        assertEquals(1500, food.amount)
+    }
+
+    @Test
+    fun `a new trip still starts when its spending can't be placed, without half of it`() {
+        val r = parseReply(
+            """{"type":"trip_start","trip":{"name":"Sajek","members":["Rafi"]},"trip_expenses":[
+               {"amount":3000},{"amount":500,"paid_by":"Arif"}]}""", ctx,
+        )
+        assertEquals(ReplyType.TRIP_START, r.type)
+        assertEquals(emptyList(), r.trip!!.expenses)
+    }
+
+    @Test
+    fun `fixing a trip that hasn't started carries its spending along`() {
+        val t = TripStart(
+            "Sajek", listOf("Rafi", "Tanvir"),
+            listOf(TripItem("Sajek", 1500, "2026-11-30", "Food", "Rafi", listOf(ME, "Rafi", "Tanvir"))),
+        )
+        val respelled = t.renamed("Sajek Valley", listOf("Rafiul", "Tanvir"))
+        assertEquals("Rafiul", respelled.expenses[0].paidBy)
+        assertEquals("Sajek Valley", respelled.expenses[0].trip)
+        assertEquals(listOf(ME, "Rafiul", "Tanvir"), respelled.expenses[0].split)
+        val fewer = t.renamed("Sajek", listOf("Rafi"))
+        assertEquals(listOf(ME, "Rafi"), fewer.expenses[0].split)
+        assertEquals(emptyList(), t.renamed("Sajek", listOf("Tanvir")).expenses)
+    }
+
+    private val saved = ctx.copy(
+        savedTripExpenses = listOf(
+            SavedTripExpense("Cox's Bazar", TripExpense(7, 12000, "2026-11-29", "Hotel", "Rahim", six)),
+            SavedTripExpense("Cox's Bazar", TripExpense(8, 1000, "2026-11-29", "Paid back", "Tania", listOf(ME), payment = true)),
+        ),
+    )
+
+    @Test
+    fun `correcting a saved trip expense changes only what was said`() {
+        val r = parseReply("""{"type":"correction","trip_changes":[{"id":7,"amount":10000}]}""", saved)
+        assertEquals(ReplyType.CORRECTION, r.type)
+        val after = r.tripChanges.single().after!!
+        assertEquals(10000, after.amount)
+        assertEquals("Rahim", after.paidBy)
+        assertEquals(six, after.split)
+        assertEquals("Hotel", after.note)
+        assertEquals("2026-11-29", after.date)
+    }
+
+    @Test
+    fun `a saved trip expense can change payer or be deleted, a payment keeps its recipient`() {
+        val r = parseReply(
+            """{"type":"reply","trip_changes":[{"id":7,"paid_by":"me","except":["Tania"]},{"id":8,"amount":1200}]}""", saved,
+        )
+        assertEquals(ReplyType.CORRECTION, r.type)
+        assertEquals(ME, r.tripChanges[0].after!!.paidBy)
+        assertEquals(six - "Tania", r.tripChanges[0].after!!.split)
+        assertEquals(ME, r.tripChanges[1].after!!.to)
+        assertEquals(1200, r.tripChanges[1].after!!.amount)
+        val d = parseReply("""{"type":"draft","trip_changes":[{"id":7,"delete":true}]}""", saved)
+        assertEquals(ReplyType.CORRECTION, d.type)
+        assertEquals(null, d.tripChanges.single().after)
+    }
+
+    @Test
+    fun `a trip change that points at nothing, or changes nothing, asks which one`() {
+        assertEquals(ReplyType.REPLY, parseReply("""{"type":"correction","trip_changes":[{"id":99,"amount":5}]}""", saved).type)
+        assertEquals(ReplyType.REPLY, parseReply("""{"type":"correction","trip_changes":[{"id":7,"amount":12000}]}""", saved).type)
+    }
 }

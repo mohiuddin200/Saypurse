@@ -121,7 +121,7 @@ An Utterance asking about past Entries ("what did I spend this week?"). It is an
 _Avoid_: Query, report, search
 
 **Correction**:
-An Utterance that changes or removes existing Entries ("that rickshaw was 60, not 40"). It produces a Draft like any other change.
+An Utterance that changes or removes existing Entries ("that rickshaw was 60, not 40") or saved Trip Expenses and Trip Payments of an open Trip ("the hotel was 10000, not 12000"). It produces a Draft like any other change. The new amount replaces the old one; it is never added on top.
 _Avoid_: Edit, update, undo
 
 **Follow-up**:

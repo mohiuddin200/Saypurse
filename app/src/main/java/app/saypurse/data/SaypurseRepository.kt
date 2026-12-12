@@ -29,7 +29,10 @@ import app.saypurse.core.Turn
 import app.saypurse.core.ME
 import app.saypurse.core.MemberBalance
 import app.saypurse.core.Transfer
+import app.saypurse.core.SavedTripExpense
+import app.saypurse.core.TripChange
 import app.saypurse.core.TripExpense
+import app.saypurse.core.renamed
 import app.saypurse.core.TripInfo
 import app.saypurse.core.TripItem
 import app.saypurse.core.TripStart
@@ -62,6 +65,7 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
     private val draftJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val draftSerializer = ListSerializer(DraftEntry.serializer())
     private val tripItems = ListSerializer(TripItem.serializer())
+    private val tripChanges = ListSerializer(TripChange.serializer())
     private val names = ListSerializer(String.serializer())
 
     val messages = dao.messages()
@@ -165,7 +169,7 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
         val owner = dao.message(ownerId) ?: return null
         val replies = dao.lastMessages(10).filter { !it.fromOwner && it.id > ownerId }
         // One Utterance can give a Draft and a Trip Draft; Quick Capture can't show a Trip Draft, so say so.
-        val reply = replies.firstOrNull { it.type in setOf("trip_draft", "trip_start") } ?: replies.minByOrNull { it.id }
+        val reply = replies.firstOrNull { it.type in setOf("trip_draft", "trip_start", "trip_correction") } ?: replies.minByOrNull { it.id }
         return owner to reply
     }
 
@@ -264,15 +268,27 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
             return
         }
         if (reply.type == ReplyType.CORRECTION) {
-            dao.insert(
-                MessageRow(
-                    fromOwner = false, text = reply.message, type = "correction", state = "open",
-                    draftJson = draftJson.encodeToString(ListSerializer(Change.serializer()), reply.changes),
-                ),
-            )
+            if (reply.changes.isNotEmpty()) {
+                dao.insert(
+                    MessageRow(
+                        fromOwner = false, text = reply.message, type = "correction", state = "open",
+                        draftJson = draftJson.encodeToString(ListSerializer(Change.serializer()), reply.changes),
+                    ),
+                )
+            }
+            if (reply.tripChanges.isNotEmpty()) {
+                dao.insert(
+                    MessageRow(
+                        fromOwner = false, text = if (reply.changes.isEmpty()) reply.message else "", type = "trip_correction",
+                        state = "open", draftJson = draftJson.encodeToString(tripChanges, reply.tripChanges),
+                    ),
+                )
+            }
             return
         }
         if (reply.type == ReplyType.TRIP_START) {
+            // A spoken fix to a Trip that hasn't started replaces its card.
+            if (reply.replacesOpenDraft) dao.replaceOpen(listOf("trip_start"))
             dao.insert(
                 MessageRow(
                     fromOwner = false, text = reply.message, type = "trip_start", state = "open",
@@ -295,7 +311,13 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
         }
         if (reply.type == ReplyType.DRAFT) {
             // A spoken fix replaces whatever was still open, before the new cards go in.
-            if (reply.replacesOpenDraft) dao.replaceOpenDrafts(keep = -1)
+            if (reply.replacesOpenDraft) {
+                // Only the kind that came back corrected is replaced, so fixing Trip Expenses leaves an open
+                // Draft alone; if nothing of that kind is open, the fix moved it to the other kind.
+                val kinds = listOfNotNull("draft".takeIf { reply.entries.isNotEmpty() }, "trip_draft".takeIf { reply.tripExpenses.isNotEmpty() })
+                val open = dao.lastMessages(12).filter { it.state == "open" }.map { it.type }
+                dao.replaceOpen(if (kinds.any { it in open }) kinds else listOf("draft", "trip_draft"))
+            }
             if (reply.entries.isNotEmpty()) {
                 dao.insert(
                     MessageRow(
@@ -339,6 +361,7 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
         val people = dao.people()
         val aliases = dao.aliases()
         val openTrips = dao.tripsNow().filter { !it.closed }
+        val tripNames = openTrips.associate { it.id to it.name }
         return AgentContext(
             today = LocalDate.now(),
             ownerName = settings.ownerName,
@@ -354,6 +377,11 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
             savedEntries = savedForCorrections(),
             trips = openTrips.map { TripInfo(it.name, membersOf(it).filter { m -> m != ME }) },
             activeTrip = openTrips.firstOrNull { it.id == activeTripId.value }?.name,
+            openTripDraft = recent.lastOrNull { it.type == "trip_draft" && it.state == "open" }?.let(::tripItemsOf),
+            openTripStart = recent.lastOrNull { it.type == "trip_start" && it.state == "open" }?.let(::tripStartOf),
+            savedTripExpenses = dao.allTripExpenses().filter { it.tripId in tripNames }
+                .sortedWith(compareByDescending<TripExpenseRow> { it.createdAt }.thenByDescending { it.id })
+                .map { SavedTripExpense(tripNames.getValue(it.tripId), it.toCore()) },
         )
     }
 
@@ -388,6 +416,38 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
     fun changesOf(m: MessageRow): List<Change> =
         if (m.type != "correction") emptyList()
         else m.draftJson?.let { draftJson.decodeFromString(ListSerializer(Change.serializer()), it) } ?: emptyList()
+
+    fun tripChangesOf(m: MessageRow): List<TripChange> =
+        if (m.type != "trip_correction") emptyList()
+        else m.draftJson?.let { draftJson.decodeFromString(tripChanges, it) } ?: emptyList()
+
+    /** The saved Trip Expenses a Correction points at, as they are now, by id. */
+    suspend fun tripTargets(changes: List<TripChange>): Map<Long, TripItem> {
+        val ids = changes.map { it.id }.toSet()
+        val trips = dao.tripsNow().associate { it.id to it.name }
+        return dao.allTripExpenses().filter { it.id in ids }.associate { row ->
+            val x = row.toCore()
+            row.id to TripItem(trips[row.tripId], x.amount, x.date, x.note, x.payer, x.split, emptyList(), if (x.payment) x.split.firstOrNull() else null)
+        }
+    }
+
+    /** Changes or removes saved Trip Expenses as the Owner approved. Returns a problem to show, or null. */
+    suspend fun approveTripCorrection(messageId: Long): String? {
+        val m = dao.message(messageId) ?: return null
+        if (m.state != "open") return null
+        val changes = tripChangesOf(m)
+        val rows = dao.allTripExpenses().filter { r -> changes.any { it.id == r.id } }.associateBy { it.id }
+        val trips = dao.tripsNow().associateBy { it.id }
+        rows.values.firstNotNullOfOrNull { trips[it.tripId]?.takeIf { t -> t.closed } }
+            ?.let { return "${it.name} is closed. Reopen it from Trips first." }
+        val updates = changes.mapNotNull { c ->
+            val old = rows[c.id] ?: return@mapNotNull null // already gone
+            val a = c.after ?: return@mapNotNull null
+            old.copy(amount = a.amount, date = a.date, note = a.note, payer = a.paidBy ?: ME, splitJson = draftJson.encodeToString(names, a.split))
+        }
+        dao.applyTripCorrection(m, updates, changes.filter { it.after == null && it.id in rows }.map { it.id })
+        return null
+    }
 
     /** The saved Entries a Correction points at, as they are now. */
     suspend fun entriesFor(changes: List<Change>): Map<Long, SavedEntry> =
@@ -560,14 +620,22 @@ class SaypurseRepository(private val db: SaypurseDb, val settings: Settings) {
         if (m.state != "open") return
         val id = dao.startTrip(
             m, TripRow(name = t.name, membersJson = draftJson.encodeToString(names, listOf(ME) + t.members), startDate = LocalDate.now().toString()),
-        ) ?: return
+        ) { tripId ->
+            t.expenses.map { x ->
+                TripExpenseRow(
+                    tripId = tripId, amount = x.amount, date = x.date, note = x.note, payer = x.paidBy ?: ME,
+                    splitJson = draftJson.encodeToString(names, x.split), payment = x.to != null, messageId = m.id,
+                )
+            }
+        } ?: return
         setActiveTrip(id)
     }
 
     /** The Owner changed a proposed Trip before confirming it. */
     suspend fun editTripStart(messageId: Long, t: TripStart) {
         val m = dao.message(messageId) ?: return
-        dao.update(m.copy(draftJson = draftJson.encodeToString(TripStart.serializer(), t)))
+        val fixed = tripStartOf(m)?.renamed(t.name, t.members) ?: t
+        dao.update(m.copy(draftJson = draftJson.encodeToString(TripStart.serializer(), fixed)))
     }
 
     suspend fun editTripDraft(messageId: Long, items: List<TripItem>) {

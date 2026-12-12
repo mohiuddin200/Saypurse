@@ -118,9 +118,33 @@ fun settleUp(balances: List<MemberBalance>): List<Transfer> {
 /** A Trip the Owner is still keeping, as the Agent needs to know it. */
 data class TripInfo(val name: String, val members: List<String>)
 
-/** "Start a trip to Cox's Bazar with Rahim and Karim": [members] are the others, never the Owner. */
+/**
+ * "Start a trip to Cox's Bazar with Rahim and Karim": [members] are the others, never the Owner.
+ * [expenses] is what the Owner said was already spent in the same breath; it is saved when the Trip starts.
+ */
 @Serializable
-data class TripStart(val name: String, val members: List<String> = emptyList())
+data class TripStart(val name: String, val members: List<String> = emptyList(), val expenses: List<TripItem> = emptyList())
+
+/**
+ * The Owner fixed the name or the Members of a Trip that hasn't started: its [TripStart.expenses] follow.
+ * The same number of Members means names were only respelled (matched by position); otherwise anyone no longer
+ * coming leaves the splits, and an expense they paid, or that is left with nobody, is dropped.
+ */
+fun TripStart.renamed(name: String, members: List<String>): TripStart {
+    val byPosition = this.members.size == members.size
+    fun now(n: String): String? = when {
+        n == ME -> ME
+        byPosition -> this.members.indexOf(n).takeIf { it >= 0 }?.let { members[it] }
+        else -> members.firstOrNull { it.equals(n, true) }
+    }
+    val kept = expenses.mapNotNull { x ->
+        val payer = now(x.paidBy ?: ME) ?: return@mapNotNull null
+        val split = x.split.mapNotNull(::now)
+        if (split.isEmpty() || (x.to != null && now(x.to) == null)) return@mapNotNull null
+        x.copy(trip = name, paidBy = payer, split = split, to = x.to?.let(::now))
+    }
+    return TripStart(name, members, kept)
+}
 
 /**
  * One Trip Expense or Trip Payment the Agent proposes. After [fixTripItem] every name is a Member's exact name,
